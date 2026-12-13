@@ -1,0 +1,6 @@
+{
+  "math_checker": ["local"],
+  "math": ["local"],
+  "stem": ["local"],
+  "stem_model": ["local"]
+}
