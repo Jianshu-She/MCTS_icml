@@ -123,7 +123,7 @@ How to read this:
 - Known grading issue: `openrlhf/utils/math_verifier.equivalent` parses answers without LaTeX delimiters, which
   mis-grades some answers in both directions (for example `6\sqrt{2}` counts as equal to `6`) and can merge different
   answers when tree votes are clustered. The numbers above use it as is; a corrected grader changes individual
-  pair differences by up to two questions.
+  pair differences by up to four questions.
 - Seed 45 was trained with `LAYOUT=4gpu`, the others with `LAYOUT=6gpu`. The update-10 chain checkpoint of seed 45 was
   lost, so that row is missing.
 - `results/math500/per_question_correct.json` has `[flat_correct, tree_correct]` for every question and checkpoint.
