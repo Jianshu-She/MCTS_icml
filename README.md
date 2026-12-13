@@ -128,10 +128,29 @@ How to read this:
   lost, so that row is missing.
 - `results/math500/per_question_correct.json` has `[flat_correct, tree_correct]` for every question and checkpoint.
 
+### Ranking reversals along one training run
+
+The paper's own example compares two checkpoints of the same tree-trained run (the later one worse under greedy,
+better under tree voting). Every within-run pair of that kind found on MATH500 (greedy gap ≥ 5, opposite vote gap ≥ 3)
+was re-evaluated on olympiad473 with a rule fixed beforehand: later minus earlier greedy ≤ −3 and tree vote ≥ −2,
+required under both the stored grader and a corrected grader. Five of fourteen passed (greedy / tree vote):
+
+| Run | Updates | MATH500 | olympiad473 |
+| --- | --- | --- | --- |
+| seed 44, tree-trained | 20 → 40 | −7 / +11 | −10 / +8 |
+| seed 45, tree-trained | 20 → 50 | −7 / +12 | −3 / +10 |
+| seed 45, tree-trained | 30 → 50 | −3 / +11 | −6 / +14 |
+| seed 45, tree-trained | base → 50 | −5 / +10 | −5 / +13 |
+| seed 46, chain-trained | 10 → 30 | −5 / +8 | −3 / +5 |
+
+The three seed-45 pairs share the update-50 checkpoint. With no real differences, about 2–3 of the 14 would pass by
+chance, so five is suggestive but not significant. Olympiad473 summaries are in `results/olympiad473/`.
+
 ## Checkpoints
 
-The two candidate pairs are on Hugging Face: https://huggingface.co/Jianshu001/tree-vs-chain-qwen2.5-math-1.5b
-(`seed44/tree_step40`, `seed44/chain_step40`, `seed45/tree_step50`, `seed45/chain_step50`). Pass a downloaded folder to
+The checkpoints named above are on Hugging Face: https://huggingface.co/Jianshu001/tree-vs-chain-qwen2.5-math-1.5b
+(`seed44/{tree_step20,tree_step40,chain_step40}`, `seed45/{tree_step20,tree_step30,tree_step50,chain_step50}`,
+`seed46/{chain_step10,chain_step30}`). Pass a downloaded folder to
 `--model` of `inference/evaluate_checkpoint.py`.
 
 ## License
