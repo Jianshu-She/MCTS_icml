@@ -122,6 +122,12 @@ How to read this:
   lost, so that row is missing.
 - `results/math500/per_question_correct.json` has `[flat_correct, tree_correct]` for every question and checkpoint.
 
+## Checkpoints
+
+The two candidate pairs are on Hugging Face: https://huggingface.co/Jianshu001/tree-vs-chain-qwen2.5-math-1.5b
+(`seed44/tree_step40`, `seed44/chain_step40`, `seed45/tree_step50`, `seed45/chain_step50`). Pass a downloaded folder to
+`--model` of `inference/evaluate_checkpoint.py`.
+
 ## License
 
 Apache License 2.0, inherited from TreeRL and OpenRLHF. See `LICENSE` and `NOTICE`.
