@@ -116,8 +116,14 @@ How to read this:
   show a systematic greedy deficit of tree training.
 - Individual pairs vary by several questions in both directions. Two pairs have the pattern of interest, tree-trained
   worse under greedy and better under tree voting: seed 44 update 40 (−8 / +10) and seed 45 update 50 (−6 / +9).
-  They were picked out of 19 pairs after looking at the results, so they are candidates only; evaluation on
-  `datasets/eval/confirmation_olympiad473.jsonl`, which was not used for picking them, is in progress.
+  They were picked out of 19 pairs after looking at the results, so both were re-evaluated on
+  `datasets/eval/confirmation_olympiad473.jsonl` with a rule fixed beforehand (greedy difference ≤ −3, tree-vote
+  difference ≥ −2). Seed 45 update 50 passes (greedy 179 vs 182, tree vote 212 vs 206); seed 44 update 40 fails
+  (175 vs 180, 205 vs 209). Neither greedy gap is statistically significant.
+- Known grading issue: `openrlhf/utils/math_verifier.equivalent` parses answers without LaTeX delimiters, which
+  mis-grades some answers in both directions (for example `6\sqrt{2}` counts as equal to `6`) and can merge different
+  answers when tree votes are clustered. The numbers above use it as is; a corrected grader changes individual
+  pair differences by up to two questions.
 - Seed 45 was trained with `LAYOUT=4gpu`, the others with `LAYOUT=6gpu`. The update-10 chain checkpoint of seed 45 was
   lost, so that row is missing.
 - `results/math500/per_question_correct.json` has `[flat_correct, tree_correct]` for every question and checkpoint.
