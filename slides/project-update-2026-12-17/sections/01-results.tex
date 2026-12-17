@@ -1,58 +1,134 @@
 \section{Work completed}
 
-% README.md:106-129 and results/math500/table.txt, seed 45, update 50.
-% outputs/readme-1.5b-{24308,24309}/seed45_*/eval/*/step_050/comparison.json.
-% Greedy difference 351-357=-6. Tree30 difference 387-377=10.
-\begin{frame}{Reproducing the 1.5B results on MATH500}
-Qwen2.5-Math-1.5B-Instruct, training seed 45, update 50.
-Greedy decoding returns one solution. Tree30 votes over 30 paths.
-
-\begin{center}
-\renewcommand{\arraystretch}{1.10}
-\begin{tabular}{llrr}
+% 1.5B: results/math500/table.txt, seed 45, update 50. Counts divided by 500.
+% One H200 per local run: docs/agents/ta/work/readme-1.5b.md:23,44-45 and
+% docs/agents/ta/knowledge/results.md:32-42 (7B jobs used H200 NVL).
+% docs/agents/ta/knowledge/results.md:13-22,37-50 (original votes, single evaluation seed).
+% 7B: docs/agents/ta/knowledge/conference-response.md, Table A. 75.0 - 78.3 = -3.3 pp.
+% DAPO + IID6, local minus ICLR response: 83.4 - 74.7 = 8.7 pp.
+% Local 7B checkpoints are proxies. The response omits checkpoint IDs and token caps.
+% Checkpoint paths relative to models/ in inference/{readme-1.5b,iid6-dapo-7b,tree6-7b}.sbatch.
+% Sources linked at origin/ta-dev commit 19f36b5. Model links from README.md and inference/LATENCY.md.
+\begin{frame}{MATH500 accuracy for the 1.5B and 7B models}
+\renewcommand{\arraystretch}{1.03}
+\setlength{\leftmargini}{1.05em}
+\setlength{\leftmarginii}{1em}
+\setbeamertemplate{itemize subitem}{\textendash}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{.44\textwidth}
+\begin{itemize}
+\setlength{\itemsep}{.85em}
+\item {\small\textbf{1.5B (1xH200) results reproduced}}
+\item {\small\textbf{7B (1xH200) model results}}
+  \begin{itemize}
+  \setlength{\itemsep}{.35em}
+  \item DAPO + IID6 was 8.7 percentage points higher than reported.
+  \item TreeRL + Tree6 was 3.3 percentage points lower than reported.
+  \end{itemize}
+\end{itemize}
+\end{column}
+\begin{column}{.52\textwidth}
+\small
+\begin{tabular*}{\linewidth}[t]{@{\extracolsep{\fill}}lrr@{}}
+\multicolumn{3}{@{}l}{\textbf{1.5B accuracy at update 50}}\\[.25em]
 \toprule
-& & \multicolumn{2}{c}{Correct out of 500}\\
-\cmidrule(lr){3-4}
-Training & Decoding & README & My run\\
+Procedure &
+\href{https://github.com/Jianshu-She/MCTS_icml/blob/19f36b582fed971a4ee0f9d7065206484ffed34e/README.md\#results-so-far}{\textcolor{structure.fg}{Repository}} &
+\href{https://github.com/Jianshu-She/MCTS_icml/blob/19f36b582fed971a4ee0f9d7065206484ffed34e/docs/agents/ta/knowledge/results.md\#15b-greedy-and-tree30-reproduction}{\textcolor{structure.fg}{Local}}\\
 \midrule
-Independent solutions (Chain) & Greedy & 357 & 357\\
-Branching solutions (TreeRL) & Greedy & 351 & 351\\
-\midrule
-Independent solutions (Chain) & Tree30 & 377 & 377\\
-Branching solutions (TreeRL) & Tree30 & 386 & \textbf{387}\\
+Chain + greedy & 71.4\% & 71.4\%\\
+TreeRL + greedy & 70.2\% & 70.2\%\\
+Chain + Tree30 & 75.4\% & 75.4\%\\
+TreeRL + Tree30 & 77.2\% & \textbf{77.4\%}\\
 \bottomrule
-\end{tabular}
-\end{center}
-For TreeRL with Tree30, 13 grades changed, a net gain of one correct answer.
+\end{tabular*}
+\par\smallskip
+{\scriptsize\itshape\color{structure.fg}
+\href{https://huggingface.co/Jianshu001/tree-vs-chain-qwen2.5-math-1.5b/tree/main/seed45/chain_step50}{tree-vs-chain-qwen2.5-math-1.5b/seed45/chain\_step50}\par
+\href{https://huggingface.co/Jianshu001/tree-vs-chain-qwen2.5-math-1.5b/tree/main/seed45/tree_step50}{tree-vs-chain-qwen2.5-math-1.5b/seed45/tree\_step50}\par}
 
 \medskip
-\textbf{TreeRL trailed Chain by 6 questions with greedy decoding and led by 10 with Tree30 for this pair.}
+\begin{tabular*}{\linewidth}[t]{@{\extracolsep{\fill}}lrr@{}}
+\multicolumn{3}{@{}l}{\textbf{7B accuracy with six answers}}\\[.25em]
+\toprule
+Procedure &
+\href{https://github.com/Jianshu-She/MCTS_icml/blob/19f36b582fed971a4ee0f9d7065206484ffed34e/docs/agents/ta/knowledge/conference-response.md\#table-a}{\textcolor{structure.fg}{ICLR response}} &
+\href{https://github.com/Jianshu-She/MCTS_icml/blob/19f36b582fed971a4ee0f9d7065206484ffed34e/docs/agents/ta/knowledge/results.md\#six-response-accuracy-and-latency}{\textcolor{structure.fg}{Local}}\\
+\midrule
+DAPO + IID6 & 74.7\% & 83.4\%\\
+TreeRL + Tree6 & 78.3\% & \textbf{75.0\%}\\
+\bottomrule
+\end{tabular*}
+\par\smallskip
+{\scriptsize\itshape\color{structure.fg}
+\href{https://huggingface.co/Jianshu001/DAPO-MATH-step200-cbs-sweep-512-64/tree/7b646a784291e5f226ae4d4c180f9093ae0f1b40}{DAPO-MATH-step200-cbs-sweep-512-64}\par
+\href{https://huggingface.co/Jianshu001/tree-vs-chain-qwen2.5-7b-instruct/tree/5297abe001fec447d6ca4aeefd8caa1f0e506825/seed45/tree_step60}{tree-vs-chain-qwen2.5-7b-instruct/seed45/tree\_step60}\par}
+\end{column}
+\end{columns}
 \end{frame}
 
-% outputs/1.5b-bootstrap.md and outputs/7b-bootstrap.md, original votes.
-% Config files for 24183, 24282, 24297, 24296. Time includes voting (inference/latency.py:290-304).
-% 1.5B cap 1024 and 7B cap 2048. Mean tokens rounded to integers.
-\begin{frame}{Six-answer voting on MATH500}
+% Comparison table: origin/main at 4437f13, README.md, seed 45 pairs 2 and 5.
+% Training methods: training/train.sh:9-12,44-46 and qwen7b/training/train.sh:12-13,27-31,51-53.
+% 1.5B: README.md at 19f36b5, Checkpoints. Hugging Face weights at
+% Jianshu001/tree-vs-chain-qwen2.5-math-1.5b, 2039684753c69a4af49c1a81130d4cb537143057.
+% 7B: README.md at 4437f13, rows 4-6. Jianshu001/tree-vs-chain-qwen2.5-7b-instruct,
+% f0a57c5a6ce9086d0d2ee152e8bae9728c73f767. Learning rates: training/train.sh:41, qwen7b/README.md:7-11.
+% 49567_Is_Tree_RL_Losing_to_Sta.pdf, Sec. 3 lines 230-252 and Table 5 (deployment).
+% Qwen2.5-3B: Section 3 lines 230-246, Table 2, Fig. 5 and Appendix A lines 632-634.
+% Two validation pairs, three seeds per method at update 100. README.md:9-24
+% lists only 1.5B and 7B releases. The 3B pairs are outside the deployment study.
+% Separate 7B DAPO baseline: inference/LATENCY.md:110-118. Assume the available
+% step-200 DAPO checkpoint is the required baseline for this inventory.
+% docs/agents/ta/knowledge/conference-response.md:33 and Table A specify 7B TreeRL
+% for the latency study without identifying the exact checkpoint or update.
+\begin{frame}{Checkpoint differences between the repository and the paper}
 \small
-I timed each question through the final vote on one H200, using one evaluation seed.
-IID6 samples six independent solutions. Tree6 completes two solutions, then adds two branches to each.
-
 \begin{center}
-\renewcommand{\arraystretch}{1.23}
-\begin{tabular}{llcrrr}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llllr@{}}
+\multicolumn{5}{@{}l}{\textbf{Training methods and checkpoint updates}}\\[.25em]
 \toprule
-Model & Training & Vote & Accuracy & Median time & Mean tokens\\
+Size & Source & Independent baseline & Tree model & Update\\
 \midrule
-1.5B & Chain & IID6 & 76.2\% & 2.56 s & 3,155\\
-1.5B & TreeRL & Tree6 & 70.8\% & 3.89 s & 2,278\\
+1.5B & \href{https://github.com/Jianshu-She/MCTS_icml/blob/4437f13dbbf8d34dd7c888397ad580048142f860/README.md\#released-mismatch-checkpoints}{\textcolor{structure.fg}{Repository}} & REINFORCE & TreeRL & 50\\
+& \href{https://github.com/Jianshu-She/MCTS_icml/blob/19f36b582fed971a4ee0f9d7065206484ffed34e/49567_Is_Tree_RL_Losing_to_Sta.pdf}{\textcolor{structure.fg}{Paper}} & DAPO & TreeRL & 100\\
 \midrule
-7B & DAPO & IID6 & 83.4\% & 5.35 s & 3,701\\
-7B & TreeRL & Tree6 & 75.0\% & 6.26 s & 2,354\\
+7B & \href{https://github.com/Jianshu-She/MCTS_icml/blob/4437f13dbbf8d34dd7c888397ad580048142f860/README.md\#released-mismatch-checkpoints}{\textcolor{structure.fg}{Repository}} & REINFORCE & TreeRL & 60\\
+& \href{https://github.com/Jianshu-She/MCTS_icml/blob/19f36b582fed971a4ee0f9d7065206484ffed34e/49567_Is_Tree_RL_Losing_to_Sta.pdf}{\textcolor{structure.fg}{Paper}} & DAPO & TreePO & 100 and 200\\
 \bottomrule
-\end{tabular}
+\end{tabular*}
 \end{center}
-Chain and DAPO both train on independent solutions. The 7B runs used DAPO at update 200 and TreeRL at update 60.
-
-\medskip
-\textbf{At both sizes, Tree6 generated fewer tokens per question but took longer.} Both the checkpoint and the decoding method changed.
+\setbeamerfont{itemize/enumerate subbody}{size=\footnotesize}
+\setlength{\leftmargini}{1.05em}
+\setlength{\leftmarginii}{1em}
+\setbeamertemplate{itemize subitem}{\textendash}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.50\textwidth}
+\begin{itemize}
+\item \textbf{Available checkpoints}
+  \begin{itemize}
+  \setlength{\itemsep}{.3em}
+  \item \textbf{1.5B}\quad \href{https://huggingface.co/Jianshu001/tree-vs-chain-qwen2.5-math-1.5b/tree/2039684753c69a4af49c1a81130d4cb537143057}{\textcolor{structure.fg}{9 checkpoints}} (seeds 44, 45, 46)\\
+  Steps 10, 20, 30, 40, 50
+  \item \textbf{7B}\quad \href{https://huggingface.co/Jianshu001/tree-vs-chain-qwen2.5-7b-instruct/tree/f0a57c5a6ce9086d0d2ee152e8bae9728c73f767}{\textcolor{structure.fg}{5 checkpoints}} (seeds 42, 45)\\
+  Chain steps 10, 60\quad TreeRL steps 60, 70
+  \item \textbf{Separate 7B baseline}\\
+  \href{https://huggingface.co/Jianshu001/DAPO-MATH-step200-cbs-sweep-512-64/tree/7b646a784291e5f226ae4d4c180f9093ae0f1b40}{\textcolor{structure.fg}{DAPO, step 200}}
+  \end{itemize}
+\end{itemize}
+\end{column}
+\begin{column}{.48\textwidth}
+\begin{itemize}
+\item \textbf{Checkpoints still needed}
+  \begin{itemize}
+  \setlength{\itemsep}{.3em}
+  \item \textbf{1.5B, step 100}\quad DAPO and TreeRL
+  \item \textbf{3B, step 100}\quad 3 seeds per method\\
+  DAPO and TreeRL on LiveCodeBench\\
+  DAPO and Tree-GRPO on HotpotQA
+  \item \textbf{7B}\quad DAPO (step 100), TreePO (steps 100 and 200) and the latency study's TreeRL checkpoint (step unspecified)
+  \end{itemize}
+\end{itemize}
+\end{column}
+\end{columns}
 \end{frame}

@@ -1,0 +1,49 @@
+\section{TreePO}
+
+% Paths relative to the MCTS_icml root. ../tree-rl/docs/agents/ta/work/fast-tree-inference.md
+% (2026-12-15 and 2026-12-10), ../tree-rl/scripts/treepo_tree_infer.py and score_treepo.py.
+% Public m-a-p checkpoint pinned in ../tree-rl/docs/agents/ta/knowledge/environment.md.
+% ../treepo/outputs/greedy_full500/merged and {iid6_full500_t07,tree_w6_full500_t07,
+% iid16_full500_t10,tree16_full500_t10}_{shadow,live}/merged/{summary.json,scored.jsonl}.
+% Use tree_w6_full500_t07_live_fix (476410) instead of the superseded live run.
+% Full = shadow with all paths completed, including IID6 job 473739. Early stop = live.
+% Both modes use separate runs. Stopping changes the random draws for subsequent questions.
+% Two shards of 250, one A100 per request. All sampled paths capped at 7168 tokens.
+% MATH500: returned accuracy, wall_p50 and wall_p95 (NumPy percentiles of wall_seconds).
+% ../treepo/outputs/aime_greedy/seed0 and aime_{iid6_t07,tree6_t07,iid16_t10,tree16_t10}_
+% {shadow,live}/seed{0..7}/summary.json. Mean and sample SD of acc_returned over 30 questions
+% per seed, as in ../tree-rl/scripts/aggregate_runs.py. Greedy used one seed.
+% Bold compares IID with Tree within each path count and stopping mode.
+\begin{frame}{Decoding on the public TreePO 7B checkpoint}
+\small
+Early stopping returns the answer as soon as the vote is decided.
+\begin{center}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.05}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrr@{}}
+\toprule
+& & \multicolumn{3}{c}{\textbf{MATH500}} & \multicolumn{1}{c@{}}{\textbf{AIME 2024}}\\
+\cmidrule(lr){3-5}\cmidrule(l){6-6}
+Mode & Decoding & Accuracy $\uparrow$ & Median latency $\downarrow$ & P95 latency $\downarrow$ & Accuracy $\uparrow$\\
+\midrule
+Full & Greedy & 81.8\% & 36.0 s & 100.1 s & 26.7\%\\
+\cmidrule(l){2-6}
+& IID6 & \textbf{85.6\%} & 45.6 s & 102.0 s & \textbf{27.1} $\pm$ 3.3\%\\
+& Tree6 & 84.2\% & \textbf{45.1 s} & \textbf{101.5 s} & 25.4 $\pm$ 2.5\%\\
+\cmidrule(l){2-6}
+& IID16 & \textbf{85.4\%} & 59.1 s & \textbf{113.3 s} & \textbf{27.1} $\pm$ 2.8\%\\
+& Tree16 & 84.6\% & \textbf{55.4 s} & 113.4 s & 24.6 $\pm$ 2.5\%\\
+\midrule
+Early stop & IID6 & 84.8\% & 37.8 s & \textbf{93.1 s} & \textbf{27.5} $\pm$ 2.4\%\\
+& Tree6 & \textbf{85.0\%} & \textbf{36.3 s} & 94.2 s & 25.4 $\pm$ 3.1\%\\
+\cmidrule(l){2-6}
+& IID16 & \textbf{85.6\%} & 42.7 s & \textbf{105.3 s} & \textbf{26.7} $\pm$ 1.8\%\\
+& Tree16 & 83.0\% & \textbf{39.6 s} & 106.1 s & 24.6 $\pm$ 3.5\%\\
+\bottomrule
+\end{tabular*}
+\par\medskip
+{\itshape\href{https://huggingface.co/m-a-p/TreePO-Qwen2.5-7B/tree/204250e4c87c6ba23bbefa819a4b340595cb8351}{\textcolor{structure.fg}{m-a-p/TreePO-Qwen2.5-7B}}\quad 1 A100 per request\quad Temperature 0.7 (6 paths) or 1.0 (16 paths)\\
+MATH500 and greedy (1 seed)\qquad AIME voting (mean $\pm$ SD, 8 seeds)\par}
+\end{center}
+\end{frame}

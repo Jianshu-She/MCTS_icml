@@ -1,0 +1,26 @@
+\section{Future work}
+
+% Proposed work: docs/agents/ta/TODO.md, 2026-12-17.
+% Checkpoint differences: sections/01-results.tex. Theory question: docs/agents/ta/README.md.
+\begin{frame}{Future work}
+\begin{enumerate}
+\setlength{\itemsep}{.85em}
+\item \textbf{Retrain the baseline and tree models}
+  \begin{itemize}
+  \item Match the paper's training methods and number of updates.
+  \end{itemize}
+\item \textbf{Rerun all evaluations}
+  \begin{itemize}
+  \item Use the same questions, grader and inference budget for each model pair.
+  \end{itemize}
+\item \textbf{Find stronger inference baselines}
+  \begin{itemize}
+  \item Review recent reinforcement learning papers for alternatives to greedy decoding.
+  \end{itemize}
+\item \textbf{Explain when tree voting changes the model ranking}
+  \begin{itemize}
+  \item Can we prove when a tree-trained model trails the baseline under greedy decoding
+        but beats it under tree voting?
+  \end{itemize}
+\end{enumerate}
+\end{frame}

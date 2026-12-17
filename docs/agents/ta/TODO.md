@@ -2,6 +2,17 @@
 
 Move a problem to the relevant feature's Next steps when a fix is planned.
 
+### 2026-12-17 — Future work on tree training and inference (later)
+
+1. Retrain the baseline and tree models using the paper's training methods and update counts.
+2. Rerun the full evaluation across benchmarks and decoders. Use the same questions,
+   grading rules and inference budgets for each pair of models.
+3. Look for stronger inference baselines in recent reinforcement learning papers.
+   Test alternatives to greedy decoding at comparable cost.
+4. Investigate whether a theorem can explain when tree voting helps. For example,
+   under what conditions can a tree-trained model trail the baseline with greedy
+   decoding but outperform it with tree voting?
+
 ### 2026-12-17 — Test early stopping during live inference (later)
 
 The [offline replay](work/a100.md) found opportunities to skip paths. Measure whether
