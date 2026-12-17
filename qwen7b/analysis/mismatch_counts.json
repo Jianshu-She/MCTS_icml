@@ -1,0 +1,395 @@
+{
+ "note": "Correct-answer counts per panel and question set: [reference, candidate] x [greedy, Tree30]. Candidate = later checkpoint or tree-trained arm; reference = earlier checkpoint, base, or chain-trained arm.",
+ "panels": [
+  {
+   "title": "#1  1.5B  seed44 tree u40 vs u20",
+   "sets": [
+    {
+     "label": "MATH500\n(screen)",
+     "n": 500,
+     "stored": [
+      [
+       359,
+       378
+      ],
+      [
+       352,
+       389
+      ]
+     ],
+     "strict": [
+      [
+       370,
+       393
+      ],
+      [
+       364,
+       403
+      ]
+     ]
+    },
+    {
+     "label": "Olympiad473\n(confirm)",
+     "n": 473,
+     "stored": [
+      [
+       185,
+       197
+      ],
+      [
+       175,
+       205
+      ]
+     ],
+     "strict": [
+      [
+       187,
+       201
+      ],
+      [
+       176,
+       210
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "title": "#2  1.5B  seed45 tree u50 vs chain u50",
+   "sets": [
+    {
+     "label": "MATH500\n(screen)",
+     "n": 500,
+     "stored": [
+      [
+       357,
+       377
+      ],
+      [
+       351,
+       386
+      ]
+     ],
+     "strict": [
+      [
+       366,
+       391
+      ],
+      [
+       360,
+       402
+      ]
+     ]
+    },
+    {
+     "label": "Olympiad473\n(confirm)",
+     "n": 473,
+     "stored": [
+      [
+       182,
+       206
+      ],
+      [
+       179,
+       212
+      ]
+     ],
+     "strict": [
+      [
+       184,
+       208
+      ],
+      [
+       181,
+       216
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "title": "#3  1.5B  seed46 chain u30 vs u10",
+   "sets": [
+    {
+     "label": "MATH500\n(screen)",
+     "n": 500,
+     "stored": [
+      [
+       354,
+       372
+      ],
+      [
+       349,
+       380
+      ]
+     ],
+     "strict": [
+      [
+       366,
+       384
+      ],
+      [
+       361,
+       396
+      ]
+     ]
+    },
+    {
+     "label": "Olympiad473\n(confirm)",
+     "n": 473,
+     "stored": [
+      [
+       186,
+       201
+      ],
+      [
+       183,
+       206
+      ]
+     ],
+     "strict": [
+      [
+       188,
+       203
+      ],
+      [
+       185,
+       209
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "title": "#4  7B  seed42 chain u10 vs base",
+   "sets": [
+    {
+     "label": "MATH500\n(screen)",
+     "n": 500,
+     "stored": [
+      [
+       375,
+       391
+      ],
+      [
+       369,
+       401
+      ]
+     ],
+     "strict": [
+      [
+       390,
+       410
+      ],
+      [
+       383,
+       419
+      ]
+     ]
+    },
+    {
+     "label": "MATH-held-out 500\n(confirm)",
+     "n": 500,
+     "stored": [
+      [
+       362,
+       388
+      ],
+      [
+       356,
+       396
+      ]
+     ],
+     "strict": [
+      [
+       363,
+       390
+      ],
+      [
+       358,
+       400
+      ]
+     ]
+    },
+    {
+     "label": "MATH-ext 1704\n(large set)",
+     "n": 1704,
+     "stored": [
+      [
+       1345,
+       1445
+      ],
+      [
+       1358,
+       1441
+      ]
+     ],
+     "strict": [
+      [
+       1358,
+       1458
+      ],
+      [
+       1368,
+       1458
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "title": "#5  7B  seed45 tree u60 vs chain u60",
+   "sets": [
+    {
+     "label": "MATH500\n(screen)",
+     "n": 500,
+     "stored": [
+      [
+       369,
+       393
+      ],
+      [
+       366,
+       392
+      ]
+     ],
+     "strict": [
+      [
+       385,
+       411
+      ],
+      [
+       379,
+       412
+      ]
+     ]
+    },
+    {
+     "label": "MATH-held-out 500\n(confirm)",
+     "n": 500,
+     "stored": [
+      [
+       373,
+       386
+      ],
+      [
+       368,
+       396
+      ]
+     ],
+     "strict": [
+      [
+       373,
+       392
+      ],
+      [
+       367,
+       397
+      ]
+     ]
+    },
+    {
+     "label": "MATH-ext 1704\n(large set)",
+     "n": 1704,
+     "stored": [
+      [
+       1362,
+       1440
+      ],
+      [
+       1365,
+       1441
+      ]
+     ],
+     "strict": [
+      [
+       1372,
+       1452
+      ],
+      [
+       1377,
+       1455
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "title": "#6  7B (LR 5e-6)  seed42 tree u70 vs u60",
+   "sets": [
+    {
+     "label": "MATH500\n(screen)",
+     "n": 500,
+     "stored": [
+      [
+       330,
+       364
+      ],
+      [
+       320,
+       371
+      ]
+     ],
+     "strict": [
+      [
+       342,
+       379
+      ],
+      [
+       332,
+       385
+      ]
+     ]
+    },
+    {
+     "label": "MATH-held-out 500\n(confirm)",
+     "n": 500,
+     "stored": [
+      [
+       341,
+       370
+      ],
+      [
+       319,
+       370
+      ]
+     ],
+     "strict": [
+      [
+       340,
+       372
+      ],
+      [
+       323,
+       376
+      ]
+     ]
+    },
+    {
+     "label": "MATH-ext 1704\n(large set)",
+     "n": 1704,
+     "stored": [
+      [
+       1286,
+       1371
+      ],
+      [
+       1270,
+       1378
+      ]
+     ],
+     "strict": [
+      [
+       1296,
+       1375
+      ],
+      [
+       1273,
+       1389
+      ]
+     ]
+    }
+   ]
+  }
+ ]
+}
