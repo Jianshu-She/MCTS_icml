@@ -13,6 +13,8 @@ Re-read this file before editing and update only your own rows.
 
 ## Read before
 
+- Always use Conventional Commits for commit messages. Write a short imperative subject,
+  such as `fix: handle empty batches` or `docs(inference): clarify profiling steps`.
 - For checkpoint comparisons, see [1.5B and 7B results](knowledge/results.md).
 - For evaluation or grading, read [evaluation procedures](knowledge/evaluation.md).
 - For the seed 45 reproduction, read the [completed run record](work/readme-1.5b.md).
