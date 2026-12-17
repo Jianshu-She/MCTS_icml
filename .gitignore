@@ -7,3 +7,5 @@ wandb/
 /.venv/
 /openrlhf/models
 /docs/slurm.local.md
+qwen7b/build/
+qwen7b/outputs/
