@@ -4,3 +4,5 @@ outputs/
 models/
 *.safetensors
 wandb/
+qwen7b/build/
+qwen7b/outputs/

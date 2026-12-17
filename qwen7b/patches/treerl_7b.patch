@@ -1,0 +1,286 @@
+diff --git a/openrlhf/trainer/ppo_utils/entropy_chain_local_manager.py b/openrlhf/trainer/ppo_utils/entropy_chain_local_manager.py
+--- a/openrlhf/trainer/ppo_utils/entropy_chain_local_manager.py
++++ b/openrlhf/trainer/ppo_utils/entropy_chain_local_manager.py
+@@ -202,6 +202,7 @@
+                 temperature=self.args["temperature"],
+                 top_p=self.args["top_p"],
+                 allowed_token_ids=self.args.get("allowed_token_ids"),
++                min_p=self.args.get("min_p", 0),
+             )
+             if initial_results is None or initial_results[0] is None:
+                 continue
+@@ -319,6 +320,7 @@
+                 temperature=self.args["temperature"],
+                 top_p=self.args["top_p"],
+                 allowed_token_ids=self.args.get("allowed_token_ids"),
++                min_p=self.args.get("min_p", 0),
+             )
+             if inference_results is None or inference_results[0] is None:
+                 continue
+diff --git a/openrlhf/trainer/ppo_utils/evaluation.py b/openrlhf/trainer/ppo_utils/evaluation.py
+--- a/openrlhf/trainer/ppo_utils/evaluation.py
++++ b/openrlhf/trainer/ppo_utils/evaluation.py
+@@ -759,6 +759,9 @@
+     return None, None, None, None, None
+ 
+ 
++_EPTREE_SAMPLING_PRINTED = False  # m7i: print the first EPTree SamplingParams once per process
++
++
+ def query_local_vllm_ids_with_logprobs(
+     prompt_token_ids,
+     llm,
+@@ -771,6 +774,7 @@
+     min_tokens=0,
+     allowed_token_ids=None,
+     use_ray=True,
++    min_p=0,
+ ):
+     def make_sampling_params(token_limit):
+         return SamplingParams(
+@@ -783,6 +787,7 @@
+             n=n,
+             logprobs=True,
+             allowed_token_ids=allowed_token_ids,
++            min_p=min_p,
+         )
+ 
+     if isinstance(max_tokens, int):
+@@ -799,6 +804,13 @@
+             make_sampling_params(token_limit) for token_limit in max_tokens
+         ]
+ 
++    global _EPTREE_SAMPLING_PRINTED
++    if not _EPTREE_SAMPLING_PRINTED:
++        _EPTREE_SAMPLING_PRINTED = True
++        print("EPTREE_SAMPLING",
++              sampling_params[0] if isinstance(sampling_params, list) else sampling_params,
++              flush=True)
++
+     content_token_id_lists: List[List[int]] = []
+     content_str_lists: List[str] = []
+     finish_reason_lists: List[str] = []
+diff --git a/openrlhf/trainer/ppo_utils/experience_maker.py b/openrlhf/trainer/ppo_utils/experience_maker.py
+--- a/openrlhf/trainer/ppo_utils/experience_maker.py
++++ b/openrlhf/trainer/ppo_utils/experience_maker.py
+@@ -2006,7 +2006,8 @@
+             r_min = r.min().item()
+             print("repeated_mask",repeated_mask.shape,"r",r.shape)
+             # r[repeated_mask == 0] = r_min - 1
+-            r[repeated_mask == 0] = -1
++            r[repeated_mask == 0] = self.strategy.args.invalid_reward
++            print("INVALID_AUDIT", int((repeated_mask==0).sum()), float(r[repeated_mask==0].abs().max()) if (repeated_mask==0).any() else 0.0)
+ 
+         if self.remote_reward_url:
+             assert batch_first, f"batch_first must be set to True: {batch_first}"
+@@ -2369,7 +2370,8 @@
+                 pass
+             else:
+                 print("repeated_mask", repeated_mask.shape,"r", r.shape)
+-                r[repeated_mask == 0] = -1
++                r[repeated_mask == 0] = self.strategy.args.invalid_reward
++                print("INVALID_AUDIT", int((repeated_mask==0).sum()), float(r[repeated_mask==0].abs().max()) if (repeated_mask==0).any() else 0.0)
+ 
+         if self.remote_reward_url:
+             # 创建一个和r一样形状的pass_rate,每个数据都是pass_rate
+@@ -3018,13 +3020,14 @@
+             # paper's temperature 1.2 those unassigned logits can otherwise
+             # be sampled and cannot be fed back into an EPTree branch.
+             allowed_token_ids=list(range(len(self.tokenizer))),
+-            # min_p=self.strategy.args.min_p,
++            min_p=self.strategy.args.min_p,
+             # stop=["<|user|>", "<|observation|>"],
+         )
+         print(
+             "sampling params:",
+             f"temperature={sampling_params.temperature}",
+             f"top_p={sampling_params.top_p}",
++            f"min_p={sampling_params.min_p}",
+             f"max_tokens={sampling_params.max_tokens}",
+             f"allowed_tokens={len(sampling_params.allowed_token_ids or [])}",
+         )
+@@ -3246,6 +3249,7 @@
+                     "diverse_upsampling": self.strategy.args.diverse_upsampling,
+                     "training_type": self.strategy.args.training_type,
+                     "allowed_token_ids": list(range(len(self.tokenizer))),
++                    "min_p": self.strategy.args.min_p,
+                 }
+                 
+             print(
+diff --git a/openrlhf/trainer/ray/reinforce_actor.py b/openrlhf/trainer/ray/reinforce_actor.py
+--- a/openrlhf/trainer/ray/reinforce_actor.py
++++ b/openrlhf/trainer/ray/reinforce_actor.py
+@@ -238,6 +238,14 @@
+             (actor, actor_optim, actor_scheduler),
+             is_rlhf=True,
+         )
++        # 2026-12-13 preemption resume: restore model, optimizer and LR scheduler from the newest
++        # DeepSpeed checkpoint named by RESUME_DIR/RESUME_STEP. No effect when RESUME_STEP is unset.
++        _resume_step = int(os.environ.get("RESUME_STEP", "0"))
++        if _resume_step > 0:
++            strategy.load_ckpt(self.actor.model, os.environ["RESUME_DIR"], tag=f"global_step{_resume_step}")
++            # 2026-12-14: optimizer steps need not equal updates (tree batches vary in size), so report instead of assert
++            print(f"RESUME check: engine global_steps {self.actor.model.global_steps}, scheduler last_epoch {self.actor_scheduler.last_epoch}", flush=True)
++            print(f"RESUMED from update {_resume_step}: lr {self.actor_scheduler.get_last_lr()}", flush=True)
+ 
+         if ema_model:
+             ema_model._offload = True
+@@ -376,6 +384,9 @@
+             b_mean = args.b_mean,
+         )
+ 
++        if int(os.environ.get("RESUME_STEP", "0")) > 0:  # push the restored weights to vLLM before generating
++            trainer._broadcast_to_vllm()
++            torch.distributed.barrier()
+         trainer.fit(self.prompts_dataloader, self.pretrain_dataloader, args)
+ 
+     def save_model(self):
+diff --git a/openrlhf/trainer/reinforce_trainer.py b/openrlhf/trainer/reinforce_trainer.py
+--- a/openrlhf/trainer/reinforce_trainer.py
++++ b/openrlhf/trainer/reinforce_trainer.py
+@@ -178,9 +178,11 @@
+ 
+         # self.strategy.copy_model_weight(self.initial_model, self.actor)
+         
+-        past_steps = 0
++        past_steps = int(os.environ.get("RESUME_STEP", "0")) * update_timesteps  # 2026-12-13 resume: skip used prompts
++        # 2026-12-14 continuation: --pretrain is an update-N checkpoint (weights only); skip the N updates' prompts it saw
++        past_steps = max(past_steps, int(os.environ.get("INIT_FROM_UPDATE", "0")) * update_timesteps)
+         
+-        if "_actor_global_step" in args.pretrain:
++        if "_actor_global_step" in args.pretrain and not os.environ.get("INIT_FROM_UPDATE"):
+             past_steps = int(args.pretrain.split("_actor_global_step")[-1])
+             print("*" * 20)
+             print("past_steps: ", past_steps)
+@@ -492,7 +494,7 @@
+                     json.dump({"status": "complete", "global_step": global_step}, stream)
+                     stream.write("\n")
+ 
+-        if self.strategy.args.save_ckpt:
++        if self.strategy.args.save_ckpt and global_step % args.save_steps == 0:  # 2026-12-13: was unconditional (tag undefined off save steps)
+             os.makedirs(os.path.join(args.ckpt_path, f"_actor_ckpt_{tag}"), exist_ok=True)
+             self.strategy.save_ckpt(
+                 self.actor.model, 
+@@ -501,3 +503,8 @@
+                 max_num=args.max_ckpt_num, 
+                 max_mem=args.max_ckpt_mem
+             )
++            if self.strategy.is_rank_0():  # keep only the newest optimizer checkpoint (storage quota)
++                import glob, shutil
++                for _d in glob.glob(os.path.join(args.ckpt_path, "_actor_ckpt_global_step*")):
++                    if int(_d.rsplit("global_step", 1)[1]) < global_step:
++                        shutil.rmtree(_d, ignore_errors=True)
+diff --git a/openrlhf/utils/deepspeed_utils.py b/openrlhf/utils/deepspeed_utils.py
+--- a/openrlhf/utils/deepspeed_utils.py
++++ b/openrlhf/utils/deepspeed_utils.py
+@@ -140,7 +140,8 @@
+             "weight_decay": 0.0,
+         },
+     ]
+-    return optimizer_grouped_parameters
++    from .split_optimizer_groups import split_optimizer_groups
++    return split_optimizer_groups(optimizer_grouped_parameters)
+ 
+ 
+ def _z3_params_to_fetch(param_list):
+diff --git a/openrlhf/utils/split_optimizer_groups.py b/openrlhf/utils/split_optimizer_groups.py
+new file mode 100644
+--- /dev/null
++++ b/openrlhf/utils/split_optimizer_groups.py
+@@ -0,0 +1,29 @@
++"""Keep flat optimizer tensors within signed32-bit size limits before ZeRO."""
++MAX_GROUP_NUMEL = 1 << 30
++
++
++def split_optimizer_groups(groups, max_numel=MAX_GROUP_NUMEL):
++    if not isinstance(max_numel, int) or max_numel <= 0:
++        raise ValueError('max_numel must be a positive integer')
++    result=[]
++    for group in groups:
++        params=[]
++        count=0
++        options={k:v for k,v in group.items() if k!='params'}
++        for param in group['params']:
++            n=param.numel()
++            if n>max_numel:
++                raise ValueError('Individual parameter exceeds safe group bound; needs explicit tensor partition support')
++            if params and count+n>max_numel:
++                result.append({**options,'params':params})
++                params=[]
++                count=0
++            params.append(param)
++            count+=n
++        if params:
++            result.append({**options,'params':params})
++    original=[id(p) for group in groups for p in group['params']]
++    revised=[id(p) for group in result for p in group['params']]
++    if original!=revised:
++        raise AssertionError('Parameter membership or order changed')
++    return result
+diff --git a/training/train_reinforce_ray.py b/training/train_reinforce_ray.py
+--- a/training/train_reinforce_ray.py
++++ b/training/train_reinforce_ray.py
+@@ -88,17 +88,29 @@
+     #   |actor|critic|actor|critic|actor|critic|actor|critic|
+     #   |GPU0 | GPU0 |GPU1 | GPU1 |GPU2 | GPU2 |GPU3 | GPU3 |
+ 
++    # m7i: actor (0.75) and reference (0.25) share one STRICT_PACK bundle of n GPUs; vLLM engines take the rest.
++    if args.colocate_actor_ref:
++        assert args.actor_num_nodes == 1 and args.ref_num_nodes == 1, "colocate_actor_ref needs 1 node"
++        assert args.actor_num_gpus_per_node == args.ref_num_gpus_per_node, "colocate_actor_ref needs equal GPU counts"
++        assert args.remote_rm_url, "colocate_actor_ref: local reward models would land in the shared pg"
++        n = args.actor_num_gpus_per_node
++        pg = placement_group([{"GPU": n, "CPU": n}], strategy="STRICT_PACK")
++        ray.get(pg.ready())
++
+     actor_model = ReinforceRayActorGroup(
+         args.actor_num_nodes,
+         args.actor_num_gpus_per_node,
+         ActorModelRayActorReinforce,
+         pg=pg,
+-        num_gpus_per_actor=1,
++        num_gpus_per_actor=0.75 if args.colocate_actor_ref else 1,
+     )
+ 
++    if args.colocate_actor_ref:
++        # every actor rank holds its 0.75 before any reference is placed (one reference per GPU)
++        ray.get([h.get_master_addr_port.remote() for h in actor_model._actor_handlers])
+     # if colocated, create placement group for reference and reward model explicitly.
+-    pg = None
+-    if args.colocate_ref_reward:
++    # (m7i: without colocate_actor_ref, pg is still None here, as before; with it, this branch is skipped)
++    elif args.colocate_ref_reward:
+         assert (
+             args.ref_num_nodes == args.reward_num_nodes and args.ref_num_gpus_per_node == args.reward_num_gpus_per_node
+         ), f"num_nodes and num_gpus_per_node must be the same when colocate reference and reward model."
+@@ -114,7 +126,7 @@
+         args.ref_num_gpus_per_node,
+         ReferenceModelRayActor,
+         pg=pg,
+-        num_gpus_per_actor=1,
++        num_gpus_per_actor=0.25 if args.colocate_actor_ref else 1,
+     )
+ 
+     # multiple reward models
+@@ -182,6 +194,12 @@
+         default=False,
+         help="whether to colocate reference and reward model, if true, they will share same gpus.",
+     )
++    parser.add_argument(
++        "--colocate_actor_ref",
++        action="store_true",
++        default=False,
++        help="m7i: actor (0.75 GPU) and reference (0.25 GPU) share one STRICT_PACK placement group.",
++    )
+ 
+     parser.add_argument("--actor_num_nodes", type=int, default=1, help="number of nodes for actor")
+     parser.add_argument("--actor_num_gpus_per_node", type=int, default=1, help="number of gpus per node for actor")
+@@ -237,6 +255,8 @@
+     parser.add_argument("--load_checkpoint", action="store_true", default=False)
+     parser.add_argument("--top_p", type=float, default=1.0)
+     parser.add_argument("--min_p", type=float, default=0)
++    parser.add_argument("--invalid_reward", type=float, default=-1.0,
++                        help="m7i: credit for paths masked by mask_repeated_samples (capped paths); TreeRL default -1")
+     parser.add_argument("--temperature", type=float, default=1.0)
+     parser.add_argument("--max_nodes", type=int, default=256)
+     parser.add_argument("--max_node_per_depth", type=float, default=18)
