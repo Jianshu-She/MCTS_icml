@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import math
 import os
 import random
 import time
@@ -30,7 +31,7 @@ from vllm.sampling_params import RequestOutputKind
 
 from openrlhf.utils.math_verifier import parse_answer
 
-PROCEDURES = ("greedy", "iid6", "tree6", "tree30", "dynamic1", "dynamic6")
+PROCEDURES = ("greedy", "iid6", "tree6", "tree30", "dynamic1", "dynamic6", "online_tree")
 
 
 @dataclass
@@ -109,6 +110,86 @@ def dynamic(engine, prompt, params, width, cap, threshold, alternatives):
     return paths, tokens, forks
 
 
+def online_tree(engine, tok, prompt, params, cap, threshold):
+    """Keep both roots and two children per triggering root. No fallback."""
+    trees = [[PathState()], [PathState()]]
+    active = {}
+    splits = [None, None]
+    masked = [False, False]
+    steps = 0
+
+    def start(i, j):
+        path = trees[i][j]
+        key = f"online-{i}-{j}"
+        active[key] = (i, j)
+        engine.add_request(
+            key,
+            {"prompt_token_ids": prompt + path.ids},
+            params(
+                cap - len(path.ids), min_tokens=1, skip_special_tokens=False,
+                output_kind=RequestOutputKind.DELTA,
+            ),
+        )
+
+    for i in range(2):
+        start(i, 0)
+    while active:
+        steps += 1
+        for request in engine.step():
+            i, j = active[request.request_id]
+            out, = request.outputs
+            if not out.token_ids and not request.finished:
+                continue
+            if len(out.token_ids) != 1:
+                raise RuntimeError("Expected a single-token delta")
+            token = out.token_ids[0]
+            lp = float(out.logprobs[0][token].logprob)
+            path = trees[i][j]
+            if j == 0 and splits[i] is None and not masked[i] and not request.finished:
+                if -lp > threshold:
+                    # Resample the triggering token. Children share only its prefix.
+                    splits[i] = len(path.ids)
+                    for child in (1, 2):
+                        trees[i].append(PathState(path.ids.copy(), path.lp.copy()))
+                        start(i, child)
+                else:
+                    # TreeNode masks positions *after* answer/conclusion tokens.
+                    text = tok.decode([token], skip_special_tokens=False).lower()
+                    masked[i] = "answer" in text or "conclusion" in text
+            path.ids.append(token)
+            path.lp.append(lp)
+            if request.finished:
+                del active[request.request_id]
+
+    # Keep root-first vote order regardless of completion order. Full path
+    # probabilities include the prefix, while generated-token counts exclude it.
+    nodes, lengths = [], []
+    for i, tree in enumerate(trees):
+        for j, path in enumerate(tree):
+            node = TreeNode(i, j, tok.decode, path.ids, path.lp, max_length=cap)
+            if not j:
+                first = next((k for k, lp in enumerate(path.lp[:-1])
+                              if not node.mask[k] and -lp > threshold), None)
+                if first != splits[i]:
+                    raise RuntimeError("Online split does not match the first eligible token")
+            length = len(path.ids) - (splits[i] if j else 0)
+            if length <= 0 or len(path.ids) > cap:
+                raise RuntimeError("Invalid continuation length")
+            lengths.append(length)
+            nodes.append(GeneratedNode(node, length, len(prompt) + len(path.ids) - length, None))
+    return dict(
+        majority_vote(nodes),
+        forks=sum(k is not None for k in splits),
+        split_offsets=splits,
+        split_scores=[None if k is None else -t[0].lp[k] for t, k in zip(trees, splits)],
+        generated_sequences=len(nodes),
+        generated_tokens=sum(lengths),
+        continuation_lengths=lengths,
+        engine_steps=steps,
+        path_cap_hits=sum(len(n.node.token_id_list) == cap for n in nodes),
+    )
+
+
 def run(llm, tok, prompt, procedure, args, threshold):
     def params(cap, **kwargs):
         return SamplingParams(
@@ -121,6 +202,9 @@ def run(llm, tok, prompt, procedure, args, threshold):
             allowed_token_ids=args.allowed_token_ids,
             **kwargs,
         )
+
+    if procedure == "online_tree":
+        return online_tree(llm.llm_engine, tok, prompt, params, args.cap, threshold)
 
     if procedure.startswith("tree"):
         m, n, t = (6, 2, 2) if procedure == "tree30" else args.tree6
@@ -212,12 +296,18 @@ def main():
     parser.add_argument("--top-p", type=float, default=0.95)
     parser.add_argument("--min-p", type=float, default=0.0)
     parser.add_argument("--threshold", type=float)
+    parser.add_argument("--swap-space", type=float, help="vLLM CPU swap space in GiB")
+    parser.add_argument("--warmup-id", help="Run one untimed question before clearing the cache")
     parser.add_argument("--calibration-size", type=int, default=32)
     parser.add_argument("--alternatives", type=int, default=2)
     parser.add_argument(
         "--tree6", type=int, nargs=3, default=[2, 1, 2], metavar=("M", "N", "T")
     )
     args = parser.parse_args()
+    if "online_tree" in args.procedures and (
+        args.threshold is None or not math.isfinite(args.threshold) or args.threshold < 0
+    ):
+        parser.error("online_tree requires an explicit nonnegative --threshold")
     m, n, t = args.tree6
     if (
         min(m, n, t, args.cap, args.alternatives, args.calibration_size) < 1
@@ -227,6 +317,11 @@ def main():
     if not torch.cuda.is_available() or torch.cuda.device_count() != 1:
         parser.error("Expose exactly one CUDA GPU")
     rows = read_jsonl(Path(args.data), args.limit)
+    warmup = None
+    if args.warmup_id:
+        warmup = next((r for r in rows if r.get("unique_id") == args.warmup_id), None)
+        if warmup is None:
+            parser.error("Warmup ID absent from the selected questions")
     args.out.mkdir(parents=True, exist_ok=False)
     meta = dict(
         vars(args),
@@ -235,6 +330,7 @@ def main():
         vllm=vllm.__version__,
         torch=torch.__version__,
     )
+    options = {} if args.swap_space is None else {"swap_space": args.swap_space}
     llm = LLM(
         model=args.model,
         tensor_parallel_size=1,
@@ -247,6 +343,7 @@ def main():
         max_seq_len_to_capture=args.cap + args.prompt_cap,
         max_num_seqs=32,
         generation_config="vllm",
+        **options,
     )
     tok = llm.get_tokenizer()
     # Padded LM heads can sample IDs that vLLM rejects in branch prompts.
@@ -287,6 +384,8 @@ def main():
         )
     (args.out / "config.json").write_text(json.dumps(meta, default=str, indent=2))
     for procedure in args.procedures:
+        if warmup is not None:
+            run(llm, tok, encode(warmup), procedure, args, threshold)
         if not llm.llm_engine.reset_prefix_cache():
             raise RuntimeError("Failed to reset prefix cache")
         parse_answer.cache_clear()

@@ -3,7 +3,7 @@
 import unittest
 from types import SimpleNamespace as NS
 
-from latency import dynamic, run
+from latency import dynamic, online_tree, run
 from latency_report import summarize
 
 
@@ -46,6 +46,54 @@ class Engine:
 
 
 class LatencyTests(unittest.TestCase):
+    def online(self, scripts):
+        engine = Engine(scripts)
+        caps = []
+
+        def parameters(cap, **kwargs):
+            caps.append(cap)
+
+        vocab = {1: "1", 2: "2", 3: "Answer", 4: "Conclusion"}
+        tok = NS(decode=lambda ids, **kw: vocab[ids[0]])
+        result = online_tree(engine, tok, [10], parameters, 4, 2.3)
+        self.assertFalse(engine.jobs)
+        self.assertEqual(result["generated_sequences"], len(scripts))
+        self.assertEqual(result["generated_tokens"], sum(map(len, scripts)))
+        return result, engine.prompts, caps
+
+    def test_no_fallback(self):
+        result, _, _ = self.online([
+            [(1, -2.3, "", False), (2, -4, "", True)],
+            [(3, -0.1, "", False), (2, -4, "", False), (1, -0.1, "", True)],
+        ])
+        self.assertEqual(result["split_offsets"], [None, None])
+        self.assertEqual(result["forks"], 0)
+
+    def test_one_online_fork_keeps_root(self):
+        result, prompts, caps = self.online([
+            [(1, -0.1, "", False), (2, -3, "", False), (1, -5, "", False), (1, -1, "", True)],
+            [(1, -1, "", True)],
+            [(1, -4, "", False), (1, -1, "", True)],
+            [(2, -1, "", True)],
+        ])
+        self.assertEqual(prompts, [[10], [10], [10, 1], [10, 1]])
+        self.assertEqual(caps, [4, 4, 3, 3])
+        self.assertEqual(result["split_offsets"], [1, None])
+        self.assertEqual(result["candidate_answers"], ["1211", "111", "12", "1"])
+        self.assertEqual(result["engine_steps"], 4)
+        self.assertEqual(result["path_cap_hits"], 1)
+
+    def test_two_online_forks(self):
+        result, prompts, _ = self.online([
+            [(1, -3, "", False), (2, -1, "", True)],
+            [(1, -1, "", False), (4, -3, "", False), (1, -1, "", True)],
+            *[[(2, -1, "", True)] for _ in range(4)],
+        ])
+        self.assertEqual(result["split_offsets"], [0, 1])
+        self.assertEqual(result["forks"], 2)
+        self.assertEqual(prompts, [[10]] * 4 + [[10, 1]] * 2)
+        self.assertEqual(result["engine_steps"], 3)
+
     def test_interleaved_fork(self):
         engine = Engine(
             [
