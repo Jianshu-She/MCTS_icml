@@ -4,3 +4,6 @@ outputs/
 models/
 *.safetensors
 wandb/
+/.venv/
+/openrlhf/models
+/docs/slurm.local.md

@@ -1,0 +1,20 @@
+# Agent index
+
+Workflow version: 4
+
+Read this first, then run `git log --oneline -15`. See the [project brief](README.md#project-brief).
+Re-read this file before editing and update only your own rows.
+
+## Active
+
+| Feature | Status | Next step |
+| --- | --- | --- |
+| [A100 profiling](work/a100.md) | in progress | Check batch sweep 24348 |
+
+## Read before
+
+- For checkpoint comparisons, see [1.5B and 7B results](knowledge/results.md).
+- For evaluation or grading, read [evaluation procedures](knowledge/evaluation.md).
+- For the seed 45 reproduction, read the [completed run record](work/readme-1.5b.md).
+- For latency comparisons, read the [conference response and Tables A–B](knowledge/conference-response.md), [backlog](TODO.md) and [local protocol](../../../inference/LATENCY.md).
+- For Slurm submissions, consult `docs/slurm.local.md` locally. Keep personal account details out of shared notes.

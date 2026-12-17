@@ -1,0 +1,5 @@
+# pdfLaTeX, the same engine as Overleaf's default. Overleaf reads this file too.
+$pdf_mode = 1;
+
+# SyncTeX, so the editor can jump between source and PDF.
+$pdflatex = "pdflatex -synctex=1 %O %S";

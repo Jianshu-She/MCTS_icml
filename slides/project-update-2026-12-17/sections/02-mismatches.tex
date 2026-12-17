@@ -1,0 +1,125 @@
+\section{Mismatches}
+
+% docs/agents/ta/knowledge/conference-response.md Table A; outputs/7b-bootstrap.md.
+% Tree6 minus IID6: 78.3-74.7=3.6, 75.0-83.4=-8.4. IID6 83.4-74.7=8.7.
+% outputs/iid6-dapo-7b-24297/config.json, outputs/tree6-7b-24296/config.json.
+\begin{frame}{7B accuracy in the conference response and my runs}
+Both studies used MATH500 and one H200 per run.
+The bars show the accuracy difference in percentage points.
+
+\begin{center}
+\begin{tikzpicture}[x=.47cm,y=.83cm,font=\small]
+\node[anchor=e] at (-11.6,2.3) {Source};
+\node at (-5,2.3) {DAPO + IID6 leads};
+\node at (3.4,2.3) {TreeRL + Tree6 leads};
+\draw[gray] (0,-.5)--(0,1.85);
+\foreach \y/\name/\value/\side/\labeltext in {1.35/Authors/3.6/west/+3.6,0.25/My runs/-8.4/east/-8.4}{
+\node[anchor=e] at (-11.6,\y) {\name};
+\fill[blue!35] (0,\y-.25) rectangle (\value,\y+.25);
+\node[anchor=\side] at (\value,\y) {$\labeltext$};}
+\node[below] at (0,-.4) {Tie};
+\end{tikzpicture}
+\end{center}
+\begin{itemize}
+\item DAPO scored 74.7\% in the response and 83.4\% locally. TreeRL scored 78.3\% and 75.0\%, respectively.
+\item My 7B runs capped each path at 2,048 tokens. The authors do not specify the cap or the exact checkpoints.
+\end{itemize}
+\end{frame}
+
+% docs/agents/ta/knowledge/conference-response.md Table B, IID6 and batch Tree6 only.
+% outputs/7b-table-b.md, jobs 24296 and 24297. No interpolation between deadlines.
+\begin{frame}{7B accuracy under a response deadline}
+Deadline accuracy is the share of all questions answered correctly within the time limit.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{llrrr}
+\toprule
+MATH500 & Procedure & 15 s & 30 s & 90 s\\
+\midrule
+Authors & DAPO + IID6 & \textbf{17.5\%} & \textbf{55.3\%} & 74.7\%\\
+& TreeRL + Tree6 & 15.2\% & 43.1\% & \textbf{78.3\%}\\
+\midrule
+My runs & DAPO + IID6 & \textbf{81.4\%} & \textbf{83.4\%} & \textbf{83.4\%}\\
+& TreeRL + Tree6 & 72.4\% & 75.0\% & 75.0\%\\
+\bottomrule
+\end{tabular}
+\end{center}
+The authors report a median of 30.5 seconds for Tree6. I measured 6.26 seconds.
+
+\medskip
+\textbf{By 30 seconds, both local runs had returned every answer they got right.}
+\end{frame}
+
+% docs/agents/ta/knowledge/results.md, exploratory 7B grading check.
+% 375+19-4=390 and 417+18-1=434. Difference after regrade 44/500.
+% README.md:123-126; openrlhf/utils/math_verifier.py:94; inference/evaluate_checkpoint.py:78.
+\begin{frame}{Regrading the winning answers on MATH500}
+The grader can misread a formula without \LaTeX{} delimiters.
+For example, it can accept $6\sqrt{2}$ as equal to $6$.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{lrrrr}
+\toprule
+7B procedure & Original & Gained & Lost & Regraded\\
+\midrule
+TreeRL + Tree6 & 375 & 19 & 4 & 390 (78.0\%)\\
+DAPO + IID6 & 417 & 18 & 1 & 434 (86.8\%)\\
+\bottomrule
+\end{tabular}
+\end{center}
+I added math delimiters and rescored the same 500 winners per model.
+When parsing failed, I kept the original grade.
+
+\medskip
+\textbf{DAPO still led by 8.8 points.} The grader also groups equivalent answers before voting. I have yet to repeat that step.
+\end{frame}
+
+% DAPO dynamic sampling: Yu et al., arXiv:2503.14476, Section 3.2.
+% training/train.sh:9-46; README.md:32-68. 49567_Is_Tree_RL_Losing_to_Sta.pdf
+% Sec. 3 lines 230-252, Appendix A lines 619-631 and Tables 5 and 6. Response setup in knowledge/conference-response.md.
+\begin{frame}{Training and validation differ from the paper}
+\textbf{1.5B TreeRL on MATH500}\par
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.32}
+\begin{tabular}{@{}lll@{}}
+\toprule
+& Repository & Submitted paper\\
+\midrule
+Updates per model & 50 & 100\\
+Independent baseline & REINFORCE & DAPO\\
+Standard validation & Greedy & 16 independent samples\\
+Tree validation & 30 paths & 16 paths\\
+\bottomrule
+\end{tabular}
+\end{center}
+\small
+The chain baseline subtracts the mean reward of the other solutions to the same prompt. DAPO draws replacement prompts when all solutions earn the same reward.
+
+\medskip
+\textbf{The 7B paper results use TreePO at updates 100 and 200.} TreePO branches at segment boundaries. The conference response uses TreeRL and gives no update number.
+\end{frame}
+
+% datasets/eval/{minimal_math500,minimal_math4500}.jsonl and datasets/train/minimal_1600.jsonl.
+% outputs/math4500/overlap.tsv contains 123 exact Question/text matches.
+% Paper Sec. 3 lines 247-252. Source revision recorded in docs/agents/ta/knowledge/evaluation.md.
+\begin{frame}{Checking the MATH-4.5K deployment split}
+The paper evaluates deployment on the rest of the MATH test set.
+I rebuilt that split by matching all 500 validation questions exactly.
+
+\begin{center}
+\begin{tikzpicture}[font=\small]
+\node at (5.7,1.6) {5,000 MATH test questions};
+\fill[gray!20] (0,0) rectangle (1.14,1);
+\fill[blue!8] (1.14,0) rectangle (11.4,1);
+\draw (0,0) rectangle (11.4,1) (1.14,0)--(1.14,1);
+\node at (.57,.5) {500};
+\node at (6.27,.5) {4,500 deployment questions};
+\draw[->] (.57,0)--(.57,-.45) node[below] {Validation};
+\draw[->] (6.27,0)--(6.27,-.45) node[below] {123 exact matches in the local training file};
+\end{tikzpicture}
+\end{center}
+\textbf{We need the training logs to tell which of the 123 questions each model saw.}
+\end{frame}

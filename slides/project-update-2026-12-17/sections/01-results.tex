@@ -1,0 +1,58 @@
+\section{Work completed}
+
+% README.md:106-129 and results/math500/table.txt, seed 45, update 50.
+% outputs/readme-1.5b-{24308,24309}/seed45_*/eval/*/step_050/comparison.json.
+% Greedy difference 351-357=-6. Tree30 difference 387-377=10.
+\begin{frame}{Reproducing the 1.5B results on MATH500}
+Qwen2.5-Math-1.5B-Instruct, training seed 45, update 50.
+Greedy decoding returns one solution. Tree30 votes over 30 paths.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.10}
+\begin{tabular}{llrr}
+\toprule
+& & \multicolumn{2}{c}{Correct out of 500}\\
+\cmidrule(lr){3-4}
+Training & Decoding & README & My run\\
+\midrule
+Independent solutions (Chain) & Greedy & 357 & 357\\
+Branching solutions (TreeRL) & Greedy & 351 & 351\\
+\midrule
+Independent solutions (Chain) & Tree30 & 377 & 377\\
+Branching solutions (TreeRL) & Tree30 & 386 & \textbf{387}\\
+\bottomrule
+\end{tabular}
+\end{center}
+For TreeRL with Tree30, 13 grades changed, a net gain of one correct answer.
+
+\medskip
+\textbf{TreeRL trailed Chain by 6 questions with greedy decoding and led by 10 with Tree30 for this pair.}
+\end{frame}
+
+% outputs/1.5b-bootstrap.md and outputs/7b-bootstrap.md, original votes.
+% Config files for 24183, 24282, 24297, 24296. Time includes voting (inference/latency.py:290-304).
+% 1.5B cap 1024 and 7B cap 2048. Mean tokens rounded to integers.
+\begin{frame}{Six-answer voting on MATH500}
+\small
+I timed each question through the final vote on one H200, using one evaluation seed.
+IID6 samples six independent solutions. Tree6 completes two solutions, then adds two branches to each.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.23}
+\begin{tabular}{llcrrr}
+\toprule
+Model & Training & Vote & Accuracy & Median time & Mean tokens\\
+\midrule
+1.5B & Chain & IID6 & 76.2\% & 2.56 s & 3,155\\
+1.5B & TreeRL & Tree6 & 70.8\% & 3.89 s & 2,278\\
+\midrule
+7B & DAPO & IID6 & 83.4\% & 5.35 s & 3,701\\
+7B & TreeRL & Tree6 & 75.0\% & 6.26 s & 2,354\\
+\bottomrule
+\end{tabular}
+\end{center}
+Chain and DAPO both train on independent solutions. The 7B runs used DAPO at update 200 and TreeRL at update 60.
+
+\medskip
+\textbf{At both sizes, Tree6 generated fewer tokens per question but took longer.} Both the checkpoint and the decoding method changed.
+\end{frame}

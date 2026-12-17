@@ -1,0 +1,26 @@
+\section{Further steps}
+
+% Proposed design only. Existing runs in outputs/7b-bootstrap.md, jobs 24297 and 24296.
+% The existing pairs provide coverage, not scores under a revised protocol.
+\begin{frame}{Testing both decoding methods on each 7B checkpoint}
+The current comparison changes the checkpoint and the decoder together.
+I propose filling the two gaps on MATH500.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{lll}
+\toprule
+Checkpoint & IID6 & Tree6\\
+\midrule
+DAPO, update 200 & Measured & \textbf{To test}\\
+TreeRL, update 60 & \textbf{To test} & Measured\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Use the same prompts, sampling settings, token cap and grader for all four runs.
+Measure accuracy and median time per question on one H200.
+
+\medskip
+\textbf{Compare across each row to isolate the effect of decoding.}
+\end{frame}

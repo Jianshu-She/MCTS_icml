@@ -1,0 +1,51 @@
+# Backlog
+
+Move a problem to the relevant feature's Next steps when a fix is planned.
+
+### 2026-12-17 — Test early stopping during live inference (later)
+
+The [offline replay](work/a100.md) found opportunities to skip paths. Measure whether
+the saved generation time outweighs any extra sequential rounds. Compare full and
+early-stopped voting within each decoder, starting with Tree6 and IID6. Hold the
+checkpoint, questions, sampling settings, batch size and hardware fixed within each pair.
+
+Stop only when the leading vote count exceeds the runner-up count plus all remaining
+votes. Preserve the original clustering order and tie handling. Track changed answers,
+accuracy, actual generated tokens (including partial paths), completed paths, latency
+and throughput. Distinguish paths never launched from paths cancelled after starting.
+This test is separate from the current batch-size sweep.
+
+### 2026-12-17 — Paper reproduction gap 1. Too few training updates (later)
+
+The [1.5B training script](../../../training/train.sh#L18) defaults to 50 optimizer updates per arm.
+The [paper](../../../49567_Is_Tree_RL_Losing_to_Sta.pdf) specifies 100 for the 1.5B TreeRL vs DAPO
+MATH500 pair (Section 3, p. 5, lines 230–238). The 200-update schedule applies only to the 7B
+TreePO MATH500 pair. The README reproduction covers half the paper's 1.5B update budget.
+
+### 2026-12-17 — Paper reproduction gap 2. Different 1.5B training baseline (later)
+
+The [1.5B chain training script](../../../training/train.sh#L44-L46) uses REINFORCE with a
+leave-one-out baseline (RLOO). The [paper](../../../49567_Is_Tree_RL_Losing_to_Sta.pdf)
+pairs TreeRL with DAPO on MATH500 (Section 3, p. 5, lines 230–235). The existing 1.5B
+chain results cannot establish how TreeRL compares with DAPO.
+
+### 2026-12-17 — Answer equivalence affects voting and scoring (later)
+
+[README grading note](../../../README.md#results-so-far) documents errors with undelimited LaTeX.
+The reproduction retains the reference grader. The exploratory regrade of saved 7B winners left vote clusters unchanged.
+A full comparison with a revised grader would need consistent clustering and scoring for both arms.
+
+### 2026-12-17 — Conference Tables A and B lack exact reproduction settings (later)
+
+The [conference response](knowledge/conference-response.md) confirms MATH500, one H200 per run,
+vLLM with CUDA graphs and prefix caching, a cleared cache per procedure and end-to-end
+timing including selection. The authors do not specify exact checkpoints, sampling parameters,
+token caps or how scores were averaged. The [local 7B comparison](knowledge/results.md#six-response-accuracy-and-latency)
+changes both checkpoint and decoding procedure, so the gap cannot isolate a decoding effect.
+
+### 2026-12-17 — MATH-4.5K overlaps local training prompts (blocking for held-out claims)
+
+Of 4,500 questions in `datasets/eval/minimal_math4500.jsonl`, 123 match the text of prompts in
+`datasets/train/minimal_1600.jsonl` exactly. Actual checkpoint exposure is unknown. The full split
+is preserved. Agree on the evaluation protocol before claiming training disjointness.
+See [dataset provenance](knowledge/evaluation.md#math-45k).

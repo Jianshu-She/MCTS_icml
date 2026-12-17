@@ -1,0 +1,70 @@
+# 1.5B and 7B results on MATH500
+
+All local scores below cover the same 500 questions, with a single evaluation seed
+(`20250906`). No [MATH-4.5K](evaluation.md#math-45k) results are available.
+The main tables use the repository grader. See [evaluation procedures](evaluation.md)
+for the voting and timing definitions.
+
+## 1.5B greedy and Tree30 reproduction
+
+Qwen2.5-Math-1.5B-Instruct, training seed 45, update 50. Accuracy is shown as correct answers
+out of 500 and as a percentage. The external reference is the [README table](../../../../README.md#results-so-far).
+
+| Training | Decoding | Local | External reference | Job |
+| --- | --- | ---: | ---: | ---: |
+| TreeRL | Greedy | 351 (70.2%) | 351 (70.2%) | 24308 |
+| TreeRL | Tree30 | 387 (77.4%) | 386 (77.2%) | 24308 |
+| Chain | Greedy | 357 (71.4%) | 357 (71.4%) | 24309 |
+| Chain | Tree30 | 377 (75.4%) | 377 (75.4%) | 24309 |
+
+TreeRL scored 1.2 percentage points below chain training with greedy decoding and
+2.0 points above it with Tree30. The [run record](../work/readme-1.5b.md) documents
+13 changed correctness labels in the TreeRL Tree30 run. The other three rows matched
+question by question. The [external results across 19 matched pairs](../../../../results/math500/table.txt)
+give context for this selected checkpoint.
+
+## Six-response accuracy and latency
+
+The authors report external 7B MATH500 results in the conference response.
+See [Table A](conference-response.md#table-a) for latency and token counts and
+[Table B](conference-response.md#table-b) for deadline accuracy. The rows below are local runs.
+
+Each job used one NVIDIA H200 NVL, vLLM 0.8.5, temperature 1.2 and top-p 0.95.
+The 1.5B jobs used the checkpoints above and a 1,024-token cap. The 7B jobs used
+a 2,048-token cap and min-p 0.05. Bootstrap maj@6 resamples the six saved answers
+1,000 times per question. The latency and deadline columns use the original vote.
+
+| Checkpoint | Vote | Correct | Accuracy | Bootstrap maj@6 | Median latency | Mean tokens/question | Correct by 15 s | Job |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1.5B chain, step 50 | IID6 | 381 | 76.2% | 72.49% | 2.555 s | 3,155.0 | 76.2% | 24183 |
+| 1.5B TreeRL, step 50 | Tree6 | 354 | 70.8% | 68.63% | 3.891 s | 2,277.6 | 70.8% | 24282 |
+| 7B DAPO, step 200 | IID6 | 417 | 83.4% | 80.25% | 5.349 s | 3,700.6 | 81.4% | 24297 |
+| 7B TreeRL, step 60 | Tree6 | 375 | 75.0% | 72.84% | 6.263 s | 2,354.1 | 72.4% | 24296 |
+
+By 30 seconds, deadline accuracy equaled full accuracy in every row. At both sizes,
+Tree6 generated fewer tokens and had higher median latency. Each comparison changes
+both the checkpoint and decoding procedure, so these gaps cannot isolate either effect.
+
+The 7B TreeRL model is Qwen2.5-7B-Instruct, seed 45. The provisional baseline is
+`DAPO-MATH-step200-cbs-sweep-512-64`. The paper's 7B MATH500 comparison uses TreePO.
+See the [protocol](../../../../inference/LATENCY.md#7b-proxy-comparison-for-the-latency-study)
+for checkpoint sources and differences from the paper.
+
+## Exploratory 7B grading check
+
+Rechecking the saved winners with LaTeX delimiters yielded **390/500 (78.0%)** for
+Tree6 and **434/500 (86.8%)** for IID6. Tree6 gained 19 correct labels and lost 4.
+IID6 gained 18 and lost 1. The check retained the original grade when parsing failed.
+It left the original vote clusters intact. Treat these as a sensitivity check only.
+The [backlog](../TODO.md) tracks the grading issue.
+
+## Verify the latency table
+
+Run from the repository root with the local job outputs present. Each directory
+contains the checkpoint configuration and per-question JSONL.
+
+```bash
+.venv/bin/python inference/latency_report.py --combined --bootstrap \
+  outputs/iid6-24183 outputs/tree6-1.5b-24282 \
+  outputs/iid6-dapo-7b-24297 outputs/tree6-7b-24296
+```

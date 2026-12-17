@@ -268,12 +268,15 @@ def tree_inference(
     node_max_tokens: int,
     temperature: float,
     top_p: float,
-    allowed_token_ids: list[int],
+    allowed_token_ids: list[int] | None,
+    min_p: float = 0.0,
+    mark=None,
 ) -> list[dict[str, Any]]:
     """Batched, label-free version of TreeRL's entropy-guided rollout."""
     params = SamplingParams(
         temperature=temperature,
         top_p=top_p,
+        min_p=min_p,
         max_tokens=node_max_tokens,
         min_tokens=1,
         n=1,
@@ -293,9 +296,13 @@ def tree_inference(
             root_prompts.append(ids)
             root_mapping.append((problem_idx, tree_idx))
 
+    if mark:
+        mark("root_setup")
     root_outputs = llm.generate(
         prompt_token_ids=root_prompts, sampling_params=params, use_tqdm=False
     )
+    if mark:
+        mark("roots")
     for request, (problem_idx, tree_idx) in zip(root_outputs, root_mapping):
         output = request.outputs[0]
         node = TreeNode(
@@ -317,6 +324,8 @@ def tree_inference(
             )
         )
 
+    if mark:
+        mark("root_processing")
     for _ in range(l):
         expansion_tasks = []
         for problem_idx, problem_trees in enumerate(tree_lists):
@@ -342,6 +351,8 @@ def tree_inference(
 
         if not expansion_tasks:
             break
+        if mark:
+            mark("fork_selection")
         branch_prompts = []
         branch_params = []
         runnable_tasks = []
@@ -356,6 +367,7 @@ def tree_inference(
                 SamplingParams(
                     temperature=temperature,
                     top_p=top_p,
+                    min_p=min_p,
                     max_tokens=remaining_tokens,
                     min_tokens=1,
                     n=1,
@@ -368,11 +380,15 @@ def tree_inference(
             runnable_tasks.append(task)
         if not runnable_tasks:
             break
+        if mark:
+            mark("branch_setup")
         branch_outputs = llm.generate(
             prompt_token_ids=branch_prompts,
             sampling_params=branch_params,
             use_tqdm=False,
         )
+        if mark:
+            mark("branches")
         for request, task in zip(branch_outputs, runnable_tasks):
             problem_idx, tree_idx, parent_idx, split_idx, parent = task
             output = request.outputs[0]
@@ -405,6 +421,8 @@ def tree_inference(
                 )
             )
 
+    if mark:
+        mark("branch_processing")
     results = []
     for problem_trees in tree_lists:
         generated = [node for tree in problem_trees for node in tree]
@@ -422,6 +440,8 @@ def tree_inference(
             }
         )
         results.append(vote)
+        if mark:
+            vote["root_tokens"] = sum(tree[0].generated_tokens for tree in problem_trees)
     return results
 
 
