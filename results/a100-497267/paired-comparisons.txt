@@ -1,0 +1,108 @@
+chain/iid6
+seconds mean 3.814330 median 3.349005
+tokens mean 2867.093750 median 2757.000000
+steps mean 577.968750 median 499.500000
+max_sum mean 577.968750 median 499.500000
+first_s mean 0.016343 median 0.016263
+decode_s mean 3.541428 median 3.080834
+decode_n mean 576.968750 median 498.500000
+generate_s mean 3.796742 median 3.333784
+engine_other_s mean 0.238971 median 0.238472
+outside_s mean 0.017588 median 0.015451
+gap_s mean 0.000000 median 0.000000
+vote_s mean 0.016985 median 0.014651
+generate_steps mean 577.968750 median 499.500000
+generate_tokens mean 2867.093750 median 2757.000000
+step count == sum of per-call max 32 of 32
+ms/later step 6.137989444826336
+tokens/step 4.960638010273047
+
+ tree/iid6
+seconds mean 3.963729 median 3.965906
+tokens mean 2928.718750 median 2843.500000
+steps mean 602.781250 median 602.000000
+max_sum mean 602.781250 median 602.000000
+first_s mean 0.016109 median 0.016007
+decode_s mean 3.681632 median 3.687115
+decode_n mean 601.781250 median 601.000000
+generate_s mean 3.946009 median 3.948513
+engine_other_s mean 0.248268 median 0.247478
+outside_s mean 0.017720 median 0.016429
+gap_s mean 0.000000 median 0.000000
+vote_s mean 0.017151 median 0.015811
+generate_steps mean 602.781250 median 602.000000
+generate_tokens mean 2928.718750 median 2843.500000
+step count == sum of per-call max 32 of 32
+ms/later step 6.11789037546576
+tokens/step 4.858675929286122
+
+ tree/tree6
+seconds mean 5.721968 median 5.435309
+tokens mean 2177.843750 median 2057.000000
+steps mean 977.750000 median 928.000000
+max_sum mean 977.750000 median 928.000000
+first_s mean 0.030205 median 0.030305
+decode_s mean 5.642886 median 5.356465
+decode_n mean 975.750000 median 926.000000
+generate_s mean 5.707173 median 5.421671
+engine_other_s mean 0.034082 median 0.034060
+outside_s mean 0.014795 median 0.013811
+gap_s mean 0.005772 median 0.005715
+vote_s mean 0.001662 median 0.000259
+roots_s mean 3.070791 median 2.959857
+roots_steps mean 534.062500 median 513.500000
+roots_tokens mean 972.968750 median 958.000000
+branches_s mean 2.636381 median 2.409384
+branches_steps mean 443.687500 median 397.500000
+branches_tokens mean 1204.875000 median 1056.000000
+step count == sum of per-call max 64 of 64
+ms/later step 5.7831269357465125
+tokens/step 2.2274034773715163
+
+ tree/tree6 minus chain/iid6
+mean gap 1.9076374864089303 median paired gap 1.9002593620680273 slower 30
+step vs time gap corr 0.996628515130098
+step vs time gap sign match 32
+paired question bootstrap 95% interval on mean 1.4481281169282738 2.382228431350086
+extra later steps at baseline rate 2.4477151032946525 change in rate -0.34625709323463827
+tokens -689.25
+steps 399.78125
+first_s 0.01386150362668559
+decode_s 2.101458010060014
+engine_other_s -0.20488917862530798
+outside_s -0.0027928486524615437
+vote_s -0.015323366591474041
+gap_s 0.005771959200501442
+generate_s 1.9104303350613918
+
+ tree/tree6 minus tree/iid6
+mean gap 1.7582392453914508 median paired gap 1.9258698178455234 slower 29
+step vs time gap corr 0.996885092099256
+step vs time gap sign match 31
+paired question bootstrap 95% interval on mean 1.3151758795138448 2.207219079020433
+extra later steps at baseline rate 2.287899816349961 change in rate -0.32664542630605586
+tokens -750.875
+steps 374.96875
+first_s 0.01409559536841698
+decode_s 1.961254390043905
+engine_other_s -0.2141861954005435
+outside_s -0.0029245446203276515
+vote_s -0.015489249984966591
+gap_s 0.005771959200501442
+generate_s 1.7611637900117785
+
+ tree/iid6 minus chain/iid6
+mean gap 0.14939824101747945 median paired gap 0.06925453571602702 slower 20
+step vs time gap corr 0.9943402595663874
+step vs time gap sign match 31
+paired question bootstrap 95% interval on mean -0.014815307047683746 0.3154858000925742
+extra later steps at baseline rate 0.15229886309975346 change in rate -0.012095243083644264
+tokens 61.625
+steps 24.8125
+first_s -0.00023409174173139036
+decode_s 0.1402036200161092
+engine_other_s 0.009297016775235534
+outside_s 0.00013169596786610782
+vote_s 0.00016588339349254966
+gap_s 0
+generate_s 0.14926654504961334

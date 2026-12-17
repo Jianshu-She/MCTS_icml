@@ -1,0 +1,10 @@
+All 500 winner grades reproduced
+empty votes: 0
+all empty: 0
+total new tokens: 1286252
+total paths: 2708
+triggered roots: 854
+total cap hits: 205
+Question-matched descriptive comparisons, different run order and sampled trajectories
+tree6 mean_s 5.72196796911885 median_s 5.435309216845781 correct 28 online mean diff -2.043423971888842 online faster 30 outcome (online, old) Counter({(True, True): 25, (False, True): 3, (False, False): 2, (True, False): 2})
+iid6 mean_s 3.9637287237273995 median_s 3.9659055224619806 correct 26 online mean diff -0.28518472649739124 online faster 24 outcome (online, old) Counter({(True, True): 26, (False, False): 5, (True, False): 1})

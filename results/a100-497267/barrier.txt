@@ -1,0 +1,7 @@
+tree 32 questions
+observed steps mean 977.75 median 928.0 min 429 max 1836
+oracle steps mean 589.3125 median 537.5 min 250 max 1024
+difference mean 388.4375 median 385.5 min 149 max 837
+split offset mean 196.484375 median 100.0 min 1 max 748
+uncached prompt tokens per branch mean 8.328125 median 9.0 min 0 max 15
+fraction of steps beyond longest full path 0.39727691127588854

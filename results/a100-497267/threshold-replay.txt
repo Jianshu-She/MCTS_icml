@@ -1,0 +1,22 @@
+TRAIN
+rank 1 min,quartiles,max 1.9373252391815186 [3.1613057255744934, 3.887353539466858, 12.659903049468994] 13.777557373046875
+rank 2 min,quartiles,max 1.6644067764282227 [2.5728893280029297, 2.9837276935577393, 9.608810186386108] 13.762800216674805
+median original split 233.0
+original fork on final token 0
+repo {'cut': 3.5164456367492676, 'prob': 0.029705, 'roots': 20, 'median_offset': 158.5, 'mean_offset': 253, 'first32': 2, 'matches': 11, 'n_crossings_mean': 9.625, 'unmasked_roots': 20}
+24 {'cut': 3.1, 'prob': 0.045049, 'roots': 25, 'median_offset': 89, 'mean_offset': 190.08, 'first32': 5, 'matches': 15, 'n_crossings_mean': 11.969, 'unmasked_roots': 25}
+29 {'cut': 2.6, 'prob': 0.074274, 'roots': 29, 'median_offset': 116, 'mean_offset': 133.07, 'first32': 7, 'matches': 12, 'n_crossings_mean': 15.25, 'unmasked_roots': 29}
+31 {'cut': 2.3, 'prob': 0.100259, 'roots': 31, 'median_offset': 48, 'mean_offset': 107.84, 'first32': 12, 'matches': 9, 'n_crossings_mean': 18.594, 'unmasked_roots': 31}
+32 {'cut': 1.9, 'prob': 0.149569, 'roots': 32, 'median_offset': 46.5, 'mean_offset': 76.94, 'first32': 14, 'matches': 6, 'n_crossings_mean': 23.438, 'unmasked_roots': 32}
+REPLAY
+checks passed {'predictions': 32, 'root_lengths': 32, 'root_prompts': 32, 'branch_lengths': 32, 'branch_prompts': 32}
+all checks passed 32
+rank 1 min,quartiles,max 0.06496171653270721 [2.4269242882728577, 3.010099411010742, 4.004756689071655] 13.736648559570312
+rank 2 min,quartiles,max 0.05873579904437065 [1.9556785225868225, 2.512915253639221, 2.9449437260627747] 13.617152214050293
+median original split 100.0
+original fork on final token 0
+repo {'cut': 3.5164456367492676, 'prob': 0.029705, 'roots': 22, 'median_offset': 145.0, 'mean_offset': 195.45, 'first32': 2, 'matches': 12, 'n_crossings_mean': 3.031, 'unmasked_roots': 22, 'both': 5, 'one': 12, 'neither': 15}
+24 {'cut': 3.1, 'prob': 0.045049, 'roots': 30, 'median_offset': 164.5, 'mean_offset': 220.07, 'first32': 6, 'matches': 19, 'n_crossings_mean': 3.531, 'unmasked_roots': 31, 'both': 10, 'one': 10, 'neither': 12}
+29 {'cut': 2.6, 'prob': 0.074274, 'roots': 45, 'median_offset': 68, 'mean_offset': 145.69, 'first32': 15, 'matches': 25, 'n_crossings_mean': 4.875, 'unmasked_roots': 47, 'both': 17, 'one': 11, 'neither': 4}
+31 {'cut': 2.3, 'prob': 0.100259, 'roots': 53, 'median_offset': 66, 'mean_offset': 129.28, 'first32': 15, 'matches': 26, 'n_crossings_mean': 6.078, 'unmasked_roots': 55, 'both': 23, 'one': 7, 'neither': 2}
+32 {'cut': 1.9, 'prob': 0.149569, 'roots': 56, 'median_offset': 39.5, 'mean_offset': 79.73, 'first32': 21, 'matches': 19, 'n_crossings_mean': 8.391, 'unmasked_roots': 59, 'both': 26, 'one': 4, 'neither': 2}
