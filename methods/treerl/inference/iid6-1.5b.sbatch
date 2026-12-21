@@ -20,5 +20,5 @@ out="outputs/iid6-$SLURM_JOB_ID"
 echo "IID6 on MATH500 with 1.5B chain REINFORCE, seed 45 step 50"
 echo "Results: $PWD/$out"
 python -u inference/latency.py --model "$model" --out "$out" --procedures iid6 \
-    --data datasets/eval/minimal_math500.jsonl --cap 1024 --seed 20250906
+  --data datasets/eval/minimal_math500.jsonl --cap 1024 --seed 20250906
 python inference/latency_report.py "$out" | tee "$out/iid6.md"

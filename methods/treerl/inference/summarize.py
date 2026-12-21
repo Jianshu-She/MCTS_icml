@@ -8,6 +8,7 @@ files in results/ of this repository, and prints for every seed/update:
 
 Usage: python inference/summarize.py [root] [subdir]      (defaults: results/math500 in this repository)
 """
+
 import json
 import re
 import sys
@@ -32,7 +33,11 @@ for seed in sorted({k[0] for k in cells}):
         if not t or not c:
             continue
         diffs.append(t[0] - c[0])
-        print(f"{seed:4} {step:4} | {t[0]:6} {t[1]:8} | {c[0]:6} {c[1]:8} | {t[0]-c[0]:+4} {t[1]-c[1]:+4}   ({t[2]})")
+        print(
+            f"{seed:4} {step:4} | {t[0]:6} {t[1]:8} | {c[0]:6} {c[1]:8} | {t[0] - c[0]:+4} {t[1] - c[1]:+4}   ({t[2]})"
+        )
     if diffs:
         n = next(v[2] for k, v in cells.items() if k[0] == seed)
-        print(f"{seed:4} mean C-A: {sum(diffs)/len(diffs):+.1f} questions = {100*sum(diffs)/len(diffs)/n:+.2f} pp\n")
+        print(
+            f"{seed:4} mean C-A: {sum(diffs) / len(diffs):+.1f} questions = {100 * sum(diffs) / len(diffs) / n:+.2f} pp\n"
+        )

@@ -27,9 +27,7 @@ class ProfileTest(unittest.TestCase):
                 return [
                     NS(
                         prompt_token_ids=p,
-                        outputs=[
-                            completion([1, 2], [-0.1, -0.2]) for _ in range(width)
-                        ],
+                        outputs=[completion([1, 2], [-0.1, -0.2]) for _ in range(width)],
                     )
                     for p in ids
                 ]
@@ -51,9 +49,7 @@ class ProfileTest(unittest.TestCase):
             )
             self.assertEqual(expected, calls)
             self.assertAlmostEqual(sum(result["stages"].values()), result["seconds"])
-            self.assertEqual(
-                [v["question_id"] for v in result["predictions"]], list(range(8))
-            )
+            self.assertEqual([v["question_id"] for v in result["predictions"]], list(range(8)))
             if method == "tree6":
                 self.assertEqual(result["predictions"][0]["root_tokens"], 4)
                 self.assertIn("fork_selection", result["stages"])

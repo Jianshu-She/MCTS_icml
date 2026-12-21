@@ -9,9 +9,7 @@ from statistics import median
 
 def summarize(folder):
     cfg = json.loads((folder / "config.json").read_text())
-    batches = [
-        json.loads(line) for line in (folder / "batches.jsonl").read_text().splitlines()
-    ]
+    batches = [json.loads(line) for line in (folder / "batches.jsonl").read_text().splitlines()]
     summary = json.loads((folder / "summary.json").read_text())
     votes = [v for b in batches for v in b["predictions"]]
     if (
@@ -41,17 +39,12 @@ def summarize(folder):
             f"**{folder.name}** median inter-round gap {median(gaps) * 1000:.2f} ms "
             f"({100 * sum(gaps) / total:.3f}% of total time).\n\n"
             "| Stage | Mean ms/batch | Share of time |\n| --- | ---: | ---: |\n"
-            + "\n".join(
-                f"| {k} | {1000 * v / len(batches):.3f} | {100 * v / total:.3f}% |"
-                for k, v in stages.items()
-            )
+            + "\n".join(f"| {k} | {1000 * v / len(batches):.3f} | {100 * v / total:.3f}% |" for k, v in stages.items())
         )
 
 
 if __name__ == "__main__":
-    print(
-        "| Run | Median batch s | Questions/s | Tokens/s | Correct | Peak PyTorch GiB |"
-    )
+    print("| Run | Median batch s | Questions/s | Tokens/s | Correct | Peak PyTorch GiB |")
     print("| --- | ---: | ---: | ---: | ---: | ---: |")
     for path in sys.argv[1:]:
         folders = sorted(p.parent for p in Path(path).glob("*-b*/summary.json"))

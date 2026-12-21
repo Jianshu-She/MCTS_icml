@@ -17,10 +17,7 @@ def summarize(rows, deadlines):
         round(100 * mean(r["correct"] for r in rows), 2),
         round(median(r["latency_s"] for r in rows), 3),
         round(mean(r["generated_tokens"] for r in rows), 1),
-        *[
-            round(100 * mean(r["correct"] and r["latency_s"] <= d for r in rows), 2)
-            for d in deadlines
-        ],
+        *[round(100 * mean(r["correct"] and r["latency_s"] <= d for r in rows), 2) for d in deadlines],
     ]
 
 
@@ -55,37 +52,24 @@ def bootstrap_accuracy(rows, config):
     equivalent = runpy.run_path(str(grader))["equivalent"]
 
     with Path(config["data"]).open() as stream:
-        gold = {
-            r.get("unique_id", i): str(r["Answer"])
-            for i, r in enumerate(map(json.loads, stream))
-        }
+        gold = {r.get("unique_id", i): str(r["Answer"]) for i, r in enumerate(map(json.loads, stream))}
     rng = random.Random(config["seed"])
     return round(
-        100
-        * mean(
-            bootstrap_vote(
-                r["candidate_answers"], gold[r["question_id"]], equivalent, rng
-            )
-            for r in rows
-        ),
+        100 * mean(bootstrap_vote(r["candidate_answers"], gold[r["question_id"]], equivalent, rng) for r in rows),
         2,
     )
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument(
-        "--combined", action="store_true", help="Print all procedures in one table"
-    )
+    parser.add_argument("--combined", action="store_true", help="Print all procedures in one table")
     parser.add_argument(
         "--bootstrap",
         action="store_true",
         help="Add offline maj@6 using 1000 resamples per question (six paths only)",
     )
     parser.add_argument("runs", nargs="+", type=Path)
-    parser.add_argument(
-        "--deadlines", type=float, nargs="+", default=[15, 20, 25, 30, 60, 90]
-    )
+    parser.add_argument("--deadlines", type=float, nargs="+", default=[15, 20, 25, 30, 60, 90])
     args = parser.parse_args()
     header = [
         "Procedure",
@@ -104,15 +88,11 @@ def main():
     for run in args.runs:
         config = json.loads((run / "config.json").read_text())
         if not args.combined:
-            print(
-                f"\n{run} · {config['model']} · {config['gpu']} · seed {config['seed']}\n"
-            )
+            print(f"\n{run} · {config['model']} · {config['gpu']} · seed {config['seed']}\n")
             print(" | ".join(header))
             print(" | ".join(["---"] * len(header)))
         for procedure in config["procedures"]:
-            rows = list(
-                map(json.loads, (run / f"{procedure}.jsonl").read_text().splitlines())
-            )
+            rows = list(map(json.loads, (run / f"{procedure}.jsonl").read_text().splitlines()))
             if len(rows) != config["questions"]:
                 raise ValueError(f"Incomplete {procedure} in {run}")
             values = [procedure, *summarize(rows, args.deadlines)]

@@ -23,6 +23,6 @@ echo "Results: $PWD/$out"
 resume=()
 if [[ -n ${RESUME_FROM:-} ]]; then resume=(--resume-from "$RESUME_FROM"); fi
 python -u inference/latency.py "${resume[@]}" --model "$model" --out "$out" --procedures tree6 \
-    --data datasets/eval/minimal_math500.jsonl --tree6 2 1 2 --seed 20250906 \
-    --temperature 1.2 --top-p 0.95 --min-p 0.05 --cap 2048
+  --data datasets/eval/minimal_math500.jsonl --tree6 2 1 2 --seed 20250906 \
+  --temperature 1.2 --top-p 0.95 --min-p 0.05 --cap 2048
 python inference/latency_report.py "$out" | tee "$out/tree6.md"

@@ -65,18 +65,14 @@ def measure(llm, tok, rows, method, sampling):
             **sampling,
         )
         mark("setup")
-        requests = llm.generate(
-            [{"prompt_token_ids": ids} for ids in prompts], params, use_tqdm=False
-        )
+        requests = llm.generate([{"prompt_token_ids": ids} for ids in prompts], params, use_tqdm=False)
         mark("generate")
         votes = []
         for prompt, request in zip(prompts, requests, strict=True):
             nodes = []
             for i, output in enumerate(request.outputs):
                 ids = list(output.token_ids)
-                node = TreeNode(
-                    i, 0, tok.decode, ids, chosen_logprobs(output), max_length=1024
-                )
+                node = TreeNode(i, 0, tok.decode, ids, chosen_logprobs(output), max_length=1024)
                 nodes.append(GeneratedNode(node, len(ids), len(prompt), None))
             votes.append(
                 dict(
@@ -161,9 +157,7 @@ def main():
         "tps": sum(v["generated_tokens"] for v in predictions) / seconds,
         "correct": sum(v["correct"] for v in predictions),
         "peak_torch_gib": torch.cuda.max_memory_allocated() / 2**30,
-        "stages_s": {
-            k: sum(r["stages"][k] for r in batches) for k in batches[0]["stages"]
-        },
+        "stages_s": {k: sum(r["stages"][k] for r in batches) for k in batches[0]["stages"]},
     }
     (dest / "summary.json").write_text(json.dumps(summary, indent=2))
     print(summary)

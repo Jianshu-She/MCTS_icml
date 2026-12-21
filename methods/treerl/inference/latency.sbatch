@@ -11,4 +11,3 @@ source .venv/bin/activate
 export HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false OMP_NUM_THREADS=4
 export XDG_CACHE_HOME="$PWD/.venv/cache-$SLURM_JOB_ID"
 python -u inference/latency.py "$@"
-

@@ -14,7 +14,7 @@ weight decay 0.1, constant LR after a 5% warmup, ZeRO-2 bf16, 4 GPUs, a checkpoi
 patches/treerl_7b.patch   changes to the repo-root openrlhf/ and train_reinforce_ray.py (min-p, capped-path credit,
                           actor/reference colocation, ZeRO group split, preemption resume); setup_code.sh applies it
                           to a copy in build/
-training/                 train.sh <variant> <tree|chain> <seed>, ray_entry.py, build_mathsys_view.py
+training/                 train-7b.sh <variant> <tree|chain> <seed>, ray_entry.py, build_mathsys_view.py
 eval/                     evaluate_m7.py (greedy + Tree30), eval.sh <variant> <model> <set> <run_dir> <method> <step>
 grading/strict_grader.py  strict grader (math_verify; truncated answers without \boxed{} get no credit; Tree30 re-vote)
 analysis/                 screen.py (MATH500 screen, held-out 500 confirmation), convince.py (MATH-ext 1704 check),

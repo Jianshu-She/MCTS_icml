@@ -27,6 +27,7 @@ Usage (CPU only; grader imports need the runtime env):
   for every expected save step (10..60, or 10..s / s_reached after a GUARD_STOP; none for a FAILED arm) and no pair of the seed is
   pending or not_yet. Checkpoints of confirmed pairs are kept. Evals, predictions and logs stay.
 """
+
 import argparse
 import hashlib
 import importlib.util
@@ -46,11 +47,11 @@ spec = importlib.util.spec_from_file_location("ra", B / "grading" / "strict_grad
 ra = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ra)
 
-SAVE_STEPS, STOP_AFTER = 10, 100   # set by --updates (m7i / m7p 60, lr5 100)
+SAVE_STEPS, STOP_AFTER = 10, 100  # set by --updates (m7i / m7p 60, lr5 100)
 SETS = {"math500": ("eval", "math500.jsonl"), "heldout500": ("eval_confirm", "math_heldout500.jsonl")}
 BASE = ("base", 0)
 WITHIN, TVC, CONFIRM = (-5, 3), (-6, -2), (-3, -2)
-R = B            # set by configure() (--root, for tests)
+R = B  # set by configure() (--root, for tests)
 GRADES = B / "grades"
 BASE_EVAL = {}
 
@@ -130,7 +131,8 @@ def ckpt(node):
 def ckpt_ready(node):
     c = ckpt(node)
     return (c / "checkpoint_complete.json").exists() and (
-        (c / "model.safetensors").exists() or (c / "model.safetensors.index.json").exists())
+        (c / "model.safetensors").exists() or (c / "model.safetensors.index.json").exists()
+    )
 
 
 def marker(run, name):
@@ -206,9 +208,11 @@ def counts(node, setname, cache):
     d = evaldir(node, setname)
     f = gradejob((grade_tag(node, d), setname, node[1], d / "predictions.jsonl"))
     rows = json.load(open(f))["rows"]
-    cache[key] = {"stored": (sum(r["fs"] for r in rows), sum(r["ts"] for r in rows)),
-                  "strict_revote": (sum(r["fx"] for r in rows), sum(bool(r["tvr"]) for r in rows)),
-                  "n": len(rows)}
+    cache[key] = {
+        "stored": (sum(r["fs"] for r in rows), sum(r["ts"] for r in rows)),
+        "strict_revote": (sum(r["fx"] for r in rows), sum(bool(r["tvr"]) for r in rows)),
+        "n": len(rows),
+    }
     return cache[key]
 
 
@@ -235,8 +239,12 @@ def main():
 
     # pre-grade every eval in parallel (cached on disk)
     nodes = [BASE] + [(run, s) for run in runs if (R / run).exists() and not failed(run) for s in steps(run)]
-    jobs = [(grade_tag(n, evaldir(n, s)), s, n[1], evaldir(n, s) / "predictions.jsonl")
-            for n in nodes for s in SETS if has_eval(n, s)]
+    jobs = [
+        (grade_tag(n, evaldir(n, s)), s, n[1], evaldir(n, s) / "predictions.jsonl")
+        for n in nodes
+        for s in SETS
+        if has_eval(n, s)
+    ]
     jobs = [j for j in jobs if not (GRADES / f"{j[0]}_x_{j[1]}_{j[2]:03d}.json").exists()]
     if jobs:
         with Pool(min(len(jobs), 64)) as pool:
@@ -271,9 +279,14 @@ def main():
         gmin, vmin = WITHIN if kind == "within" else TVC
         m500 = {g: (mx[g][0] - my[g][0], mx[g][1] - my[g][1]) for g in ("stored", "strict_revote")}
         screen = {g: d[0] <= gmin and d[1] >= vmin for g, d in m500.items()}
-        entry.update({"math500": m500, "screen_pass": screen,
-                      "grader_disagree_screen": screen["stored"] != screen["strict_revote"],
-                      "math500_counts": {"x": mx, "y": my}})
+        entry.update(
+            {
+                "math500": m500,
+                "screen_pass": screen,
+                "grader_disagree_screen": screen["stored"] != screen["strict_revote"],
+                "math500_counts": {"x": mx, "y": my},
+            }
+        )
         if not any(screen.values()):
             entry["status"] = "negative"
             report.append(entry)
@@ -286,9 +299,15 @@ def main():
         else:
             hd = {g: (ox[g][0] - oy[g][0], ox[g][1] - oy[g][1]) for g in ("stored", "strict_revote")}
             conf = {g: d[0] <= CONFIRM[0] and d[1] >= CONFIRM[1] for g, d in hd.items()}
-            entry.update({"heldout500": hd, "confirm_pass": conf, "heldout500_counts": {"x": ox, "y": oy},
-                          "grader_disagree_confirm": conf["stored"] != conf["strict_revote"],
-                          "status": "confirmed" if all(conf.values()) else "failed"})
+            entry.update(
+                {
+                    "heldout500": hd,
+                    "confirm_pass": conf,
+                    "heldout500_counts": {"x": ox, "y": oy},
+                    "grader_disagree_confirm": conf["stored"] != conf["strict_revote"],
+                    "status": "confirmed" if all(conf.values()) else "failed",
+                }
+            )
             if entry["status"] == "confirmed":
                 keep.update([x, y])
         report.append(entry)
@@ -303,9 +322,17 @@ def main():
 
     def line(setname, node):
         run, step = node
-        return " ".join([setname, run, method_of(run), str(step), run_model(node),
-                         str((R / "base" if node == BASE else R / run) / SETS[setname][0]),
-                         str(B / "data" / SETS[setname][1])])
+        return " ".join(
+            [
+                setname,
+                run,
+                method_of(run),
+                str(step),
+                run_model(node),
+                str((R / "base" if node == BASE else R / run) / SETS[setname][0]),
+                str(B / "data" / SETS[setname][1]),
+            ]
+        )
 
     pend_h, pend_m = [], []
     if not has_eval(BASE, "heldout500"):
@@ -351,8 +378,12 @@ def main():
     # settled seeds and deletions
     settled, why = {}, {}
     for S in seeds:
-        missing = [(f"seed{S}_{m}", s) for m in ("tree", "chain") for s in expected_steps(f"seed{S}_{m}")
-                   if not has_eval((f"seed{S}_{m}", s), "math500")]
+        missing = [
+            (f"seed{S}_{m}", s)
+            for m in ("tree", "chain")
+            for s in expected_steps(f"seed{S}_{m}")
+            if not has_eval((f"seed{S}_{m}", s), "math500")
+        ]
         open_pairs = [r for r in report if r["seed"] == S and r["status"] in ("pending", "not_yet")]
         settled[S] = not missing and not open_pairs
         why[S] = {"missing_math500": missing, "open_pairs": len(open_pairs)}
@@ -365,20 +396,38 @@ def main():
                 kept.append(node)
                 continue
             to_delete.append(p)
-    log("SETTLED:", {S: settled[S] for S in seeds}, " not settled because:",
-        {S: why[S] for S in seeds if not settled[S]})
+    log(
+        "SETTLED:",
+        {S: settled[S] for S in seeds},
+        " not settled because:",
+        {S: why[S] for S in seeds if not settled[S]},
+    )
     log("KEEP:", sorted(kept))
     log("DELETE:", [f"{p.parent.parent.name}@{p.name.rsplit('step', 1)[1]}" for p in to_delete])
     log("PENDING evals:", pending_lines)
     out_dir = R / "screen"
     out_dir.mkdir(exist_ok=True)
     out = out_dir / f"screen_{time.strftime('%Y%m%dT%H%M%S', time.gmtime())}.json"
-    json.dump({"seeds": seeds, "delete": a.delete, "rules": {"within": WITHIN, "tree_vs_chain": TVC,
-               "confirm_both_graders": CONFIRM}, "report": report, "tally": tally, "settled": settled,
-               "not_settled_because": why, "failed_arms": failed_arms, "guard_stop": stopped, "kept": sorted(kept),
-               "deleted": [str(p) for p in to_delete] if a.delete else [],
-               "would_delete": [str(p) for p in to_delete], "pending": pending_lines},
-              open(out, "w"), indent=1, default=str)
+    json.dump(
+        {
+            "seeds": seeds,
+            "delete": a.delete,
+            "rules": {"within": WITHIN, "tree_vs_chain": TVC, "confirm_both_graders": CONFIRM},
+            "report": report,
+            "tally": tally,
+            "settled": settled,
+            "not_settled_because": why,
+            "failed_arms": failed_arms,
+            "guard_stop": stopped,
+            "kept": sorted(kept),
+            "deleted": [str(p) for p in to_delete] if a.delete else [],
+            "would_delete": [str(p) for p in to_delete],
+            "pending": pending_lines,
+        },
+        open(out, "w"),
+        indent=1,
+        default=str,
+    )
     if a.delete:
         for p in to_delete:
             shutil.rmtree(p)

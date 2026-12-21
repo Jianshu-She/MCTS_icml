@@ -28,8 +28,9 @@ Usage (CPU; grader imports need the runtime env):
   CUDA_VISIBLE_DEVICES= python3 convince.py --root R [--pair ...]
       report: stdout + R/convince/convince_<ts>.json
   ... convince.py --root R --pending   stdout: only the ext evaluations still needed for confirmed pairs, one per line:
-      <model_dir> <outdir>   (run: eval/eval.sh <variant> <model_dir> ext <run_dir> <method> <step>)
+      <model_dir> <outdir>   (run: eval/eval-7b.sh <variant> <model_dir> ext <run_dir> <method> <step>)
 """
+
 import argparse
 import glob
 import hashlib
@@ -52,8 +53,15 @@ WITHIN, TVC, CONFIRM = (-5, 3), (-6, -2), (-3, -2)  # = screen.py
 ALPHA = 0.05
 GRADERS = {"stored": ("fs", "ts"), "strict_revote": ("fx", "tvr")}  # per-row keys (greedy, Tree30) in ra.job rows
 BASE = ("base", 0)
-SAMPLER_KEYS = ("tree_temperature", "top_p", "min_p", "flat_answer_decode_token_cap", "tree_parameters", "seed",
-                "shadow_charge_skipped")  # must agree: ext vs heldout500 of each member, and ext of b vs ext of a
+SAMPLER_KEYS = (
+    "tree_temperature",
+    "top_p",
+    "min_p",
+    "flat_answer_decode_token_cap",
+    "tree_parameters",
+    "seed",
+    "shadow_charge_skipped",
+)  # must agree: ext vs heldout500 of each member, and ext of b vs ext of a
 R = B
 
 
@@ -143,21 +151,25 @@ def check_sampler(x, y):
             h = sampler_of(n, "heldout500")
             bad = {k: (ext[n][k], h[k]) for k in SAMPLER_KEYS if ext[n][k] != h[k]}
             if bad:
-                raise SystemExit(f"{n[0]}@{n[1]}: ext summary differs from its heldout500 summary on {bad} "
-                                 f"(ext, heldout500); the ext eval did not use the bundle's sampler")
+                raise SystemExit(
+                    f"{n[0]}@{n[1]}: ext summary differs from its heldout500 summary on {bad} "
+                    f"(ext, heldout500); the ext eval did not use the bundle's sampler"
+                )
     if len(ext) == 2:
         bad = {k: (ext[x][k], ext[y][k]) for k in SAMPLER_KEYS if ext[x][k] != ext[y][k]}
         if bad:
             raise SystemExit(f"pair {x} vs {y}: ext summaries differ on {bad} (b, a)")
-        ns = [len(json.loads((evaldir(n, "heldout_ext") / "summary.json").read_text()).get("shards") or [None])
-              for n in (x, y)]
-        if ns[0] != ns[1]:   # same shard layout for both members
+        ns = [
+            len(json.loads((evaldir(n, "heldout_ext") / "summary.json").read_text()).get("shards") or [None])
+            for n in (x, y)
+        ]
+        if ns[0] != ns[1]:  # same shard layout for both members
             raise SystemExit(f"pair {x} vs {y}: ext evals use {ns[0]} vs {ns[1]} shards (b, a)")
 
 
 def p_upper(k, n):
     """P[X >= k], X ~ Bin(n, 1/2) (exact)."""
-    return 1.0 if n == 0 else sum(comb(n, i) for i in range(k, n + 1)) / 2 ** n
+    return 1.0 if n == 0 else sum(comb(n, i) for i in range(k, n + 1)) / 2**n
 
 
 def compare(rb, ra_):
@@ -173,8 +185,16 @@ def compare(rb, ra_):
             b_only = sum(b and not a for a, b in zip(xa, xb))
             nd = a_only + b_only
             lo, hi = p_upper(a_only, nd), p_upper(b_only, nd)
-            d[name] = {"a": sum(xa), "b": sum(xb), "diff": sum(xb) - sum(xa), "a_only": a_only, "b_only": b_only,
-                       "p_one_sided_b_lt_a": lo, "p_one_sided_b_gt_a": hi, "p_two_sided": min(1.0, 2 * min(lo, hi))}
+            d[name] = {
+                "a": sum(xa),
+                "b": sum(xb),
+                "diff": sum(xb) - sum(xa),
+                "a_only": a_only,
+                "b_only": b_only,
+                "p_one_sided_b_lt_a": lo,
+                "p_one_sided_b_gt_a": hi,
+                "p_two_sided": min(1.0, 2 * min(lo, hi)),
+            }
         out[g] = d
     return out
 
@@ -218,8 +238,9 @@ def main():
     a = ap.parse_args()
     R = Path(a.root).resolve()
     ext_data = Path(a.ext_data) if a.ext_data else B / "data/math_heldout_ext.jsonl"
-    pinned = a.ext_sha256 or next(ln.split()[0] for ln in open(B / "data/SHA256SUMS")
-                                  if ln.split()[1:] == ["math_heldout_ext.jsonl"])
+    pinned = a.ext_sha256 or next(
+        ln.split()[0] for ln in open(B / "data/SHA256SUMS") if ln.split()[1:] == ["math_heldout_ext.jsonl"]
+    )
     ext_sha = sha_file(ext_data)
     if ext_sha != pinned:
         raise SystemExit(f"{ext_data} sha256 {ext_sha} != pinned {pinned}")
@@ -260,9 +281,14 @@ def main():
                     need.append(n)
         else:
             x_ = sets["heldout_ext"]
-            crit = {g: {"greedy_diff_lt_0": x_[g]["greedy"]["diff"] < 0,
-                        "greedy_mcnemar_p_lt_0.05": x_[g]["greedy"]["p_one_sided_b_lt_a"] < ALPHA,
-                        "tree30_diff_ge_0": x_[g]["tree30"]["diff"] >= 0} for g in GRADERS}
+            crit = {
+                g: {
+                    "greedy_diff_lt_0": x_[g]["greedy"]["diff"] < 0,
+                    "greedy_mcnemar_p_lt_0.05": x_[g]["greedy"]["p_one_sided_b_lt_a"] < ALPHA,
+                    "tree30_diff_ge_0": x_[g]["tree30"]["diff"] >= 0,
+                }
+                for g in GRADERS
+            }
             e["convincing_criteria"] = crit
             e["status"] = "convincing" if all(all(c.values()) for c in crit.values()) else "not_convincing"
         report.append(e)
@@ -287,9 +313,11 @@ def main():
             parts = []
             for g in GRADERS:
                 gr, tr = d[g]["greedy"], d[g]["tree30"]
-                parts.append(f"{g}: greedy {gr['b']}-{gr['a']}={gr['diff']:+d} (disc {gr['a_only']}/{gr['b_only']}, "
-                             f"p1={gr['p_one_sided_b_lt_a']:.4f}) Tree30 {tr['b']}-{tr['a']}={tr['diff']:+d} "
-                             f"(p2={tr['p_two_sided']:.4f})")
+                parts.append(
+                    f"{g}: greedy {gr['b']}-{gr['a']}={gr['diff']:+d} (disc {gr['a_only']}/{gr['b_only']}, "
+                    f"p1={gr['p_one_sided_b_lt_a']:.4f}) Tree30 {tr['b']}-{tr['a']}={tr['diff']:+d} "
+                    f"(p2={tr['p_two_sided']:.4f})"
+                )
             log(f"    {s:22} n={d['n']:4d}  " + " | ".join(parts))
         if "convincing_criteria" in e:
             log(f"    ext criteria: {e['convincing_criteria']}")
@@ -301,11 +329,25 @@ def main():
     od = R / "convince"
     od.mkdir(exist_ok=True)
     f = od / f"convince_{time.strftime('%Y%m%dT%H%M%S', time.gmtime())}.json"
-    json.dump({"root": str(R), "rule": {"section10": {"within": WITHIN, "tree_vs_chain": TVC, "confirm_both": CONFIRM},
-                                        "convincing": "ext, both graders: greedy diff < 0 and one-sided exact McNemar "
-                                                      "p < 0.05, and Tree30 diff >= 0", "alpha": ALPHA},
-               "ext_data": str(ext_data), "ext_sha256": ext_sha, "ext_n": len(ext_ids), "report": report,
-               "tally": tally, "pending": lines}, open(f, "w"), indent=1)
+    json.dump(
+        {
+            "root": str(R),
+            "rule": {
+                "section10": {"within": WITHIN, "tree_vs_chain": TVC, "confirm_both": CONFIRM},
+                "convincing": "ext, both graders: greedy diff < 0 and one-sided exact McNemar "
+                "p < 0.05, and Tree30 diff >= 0",
+                "alpha": ALPHA,
+            },
+            "ext_data": str(ext_data),
+            "ext_sha256": ext_sha,
+            "ext_n": len(ext_ids),
+            "report": report,
+            "tally": tally,
+            "pending": lines,
+        },
+        open(f, "w"),
+        indent=1,
+    )
     log(f"report {f}")
 
 

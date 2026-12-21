@@ -14,7 +14,12 @@ The .cache download-metadata dir is not linked. Provenance: <out_dir>.build.json
 Then verifies: the view's chat_template equals M's exactly, and apply_chat_template (user turn only,
 add_generation_prompt) gives token-identical prompts to M for the first 5 training questions.
 """
-import hashlib, json, os, sys, time
+
+import hashlib
+import json
+import os
+import sys
+import time
 from pathlib import Path
 
 Q = Path(__file__).resolve().parents[1]
@@ -56,22 +61,31 @@ def build():
     (VIEW / "generation_config.json").write_text(GEN + "\n")
     meta = SRC / ".cache/huggingface/download/config.json.metadata"
     revision = meta.read_text().split()[0] if meta.exists() else None
-    info = {"built_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "source": str(SRC),
-            "source_revision": revision, "symlinked": links, "replaced_literal": OLD, "with_raw_json_literal": lit,
-            "tokenizer_config_sha256": sha(VIEW / "tokenizer_config.json"),
-            "source_tokenizer_config_sha256": sha(SRC / "tokenizer_config.json"),
-            "generation_config": json.loads(GEN)}
+    info = {
+        "built_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "source": str(SRC),
+        "source_revision": revision,
+        "symlinked": links,
+        "replaced_literal": OLD,
+        "with_raw_json_literal": lit,
+        "tokenizer_config_sha256": sha(VIEW / "tokenizer_config.json"),
+        "source_tokenizer_config_sha256": sha(SRC / "tokenizer_config.json"),
+        "generation_config": json.loads(GEN),
+    }
     VIEW.with_name(VIEW.name + ".build.json").write_text(json.dumps(info, indent=1) + "\n")
     print("built", VIEW, "links:", len(links))
 
 
 def verify(n=5):
     from transformers import AutoTokenizer
+
     tv = json.loads((VIEW / "tokenizer_config.json").read_text())
     tm = json.loads((M / "tokenizer_config.json").read_text())
     ts_ = json.loads((SRC / "tokenizer_config.json").read_text())
     assert tv["chat_template"] == tm["chat_template"], "view chat_template != M chat_template"
-    assert {k: v for k, v in tv.items() if k != "chat_template"} == {k: v for k, v in ts_.items() if k != "chat_template"}
+    assert {k: v for k, v in tv.items() if k != "chat_template"} == {
+        k: v for k, v in ts_.items() if k != "chat_template"
+    }
     assert json.loads((VIEW / "generation_config.json").read_text()) == json.loads(GEN)
     for f in SRC.iterdir():
         if f.is_file() and f.name not in EDITED:
@@ -87,8 +101,10 @@ def verify(n=5):
         ib = b.apply_chat_template(msg, tokenize=True, add_generation_prompt=True)
         same += ia == ib
     print(f"token-identical prompts: {same}/{len(qs)} (data {train})")
-    print("example:", repr(b.apply_chat_template([{"role": "user", "content": qs[0]}], tokenize=False,
-                                                 add_generation_prompt=True)))
+    print(
+        "example:",
+        repr(b.apply_chat_template([{"role": "user", "content": qs[0]}], tokenize=False, add_generation_prompt=True)),
+    )
     print("eos", a.eos_token_id, b.eos_token_id, "len", len(a), len(b))
     assert same == len(qs) and a.eos_token_id == b.eos_token_id and len(a) == len(b)
     print("VERIFY OK")

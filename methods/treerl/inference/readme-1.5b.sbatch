@@ -13,12 +13,12 @@ cd "$SLURM_SUBMIT_DIR"
 source .venv/bin/activate
 export VLLM_USE_V1=0 HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false OMP_NUM_THREADS=4
 export XDG_CACHE_HOME="$PWD/.venv/cache-$SLURM_JOB_ID"
-case "$1" in tree|chain) arm=$1 ;; *) exit 2 ;; esac
+case "$1" in tree | chain) arm=$1 ;; *) exit 2 ;; esac
 out="outputs/readme-1.5b-$SLURM_JOB_ID/seed45_${arm}/eval"
 model="models/tree-vs-chain-qwen2.5-math-1.5b/seed45/${arm}_step50"
 echo "Evaluating $model in $out"
 python -u inference/evaluate_checkpoint.py --model "$model" --method "$arm" --step 50 \
-    --data datasets/eval/minimal_math500.jsonl --output-dir "$out"
+  --data datasets/eval/minimal_math500.jsonl --output-dir "$out"
 python - "$arm" "$out" <<'PY'
 import json
 import sys

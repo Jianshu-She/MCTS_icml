@@ -22,15 +22,10 @@ def load_completed(source, meta, rows):
             expected = 6
             if proc == "online_tree":
                 forks = result["forks"]
-                if forks not in (0, 1, 2) or forks != sum(
-                    s is not None for s in result["split_offsets"]
-                ):
+                if forks not in (0, 1, 2) or forks != sum(s is not None for s in result["split_offsets"]):
                     raise ValueError(f"Unexpected fork count at row {i + 1}")
                 expected = 2 + 2 * forks
-            if (
-                result["generated_sequences"] != expected
-                or len(result["candidate_answers"]) != expected
-            ):
+            if result["generated_sequences"] != expected or len(result["candidate_answers"]) != expected:
                 raise ValueError(f"Incomplete vote at row {i + 1}")
             completed.append(result)
     return completed

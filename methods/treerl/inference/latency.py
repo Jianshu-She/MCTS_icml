@@ -126,7 +126,9 @@ def online_tree(engine, tok, prompt, params, cap, threshold):
             key,
             {"prompt_token_ids": prompt + path.ids},
             params(
-                cap - len(path.ids), min_tokens=1, skip_special_tokens=False,
+                cap - len(path.ids),
+                min_tokens=1,
+                skip_special_tokens=False,
                 output_kind=RequestOutputKind.DELTA,
             ),
         )
@@ -137,7 +139,7 @@ def online_tree(engine, tok, prompt, params, cap, threshold):
         steps += 1
         for request in engine.step():
             i, j = active[request.request_id]
-            out, = request.outputs
+            (out,) = request.outputs
             if not out.token_ids and not request.finished:
                 continue
             if len(out.token_ids) != 1:
@@ -168,8 +170,7 @@ def online_tree(engine, tok, prompt, params, cap, threshold):
         for j, path in enumerate(tree):
             node = TreeNode(i, j, tok.decode, path.ids, path.lp, max_length=cap)
             if not j:
-                first = next((k for k, lp in enumerate(path.lp[:-1])
-                              if not node.mask[k] and -lp > threshold), None)
+                first = next((k for k, lp in enumerate(path.lp[:-1]) if not node.mask[k] and -lp > threshold), None)
                 if first != splits[i]:
                     raise RuntimeError("Online split does not match the first eligible token")
             length = len(path.ids) - (splits[i] if j else 0)
@@ -249,9 +250,7 @@ def run(llm, tok, prompt, procedure, args, threshold):
             if greedy
             else params(args.cap, n=6 if procedure == "iid6" else 1)
         )
-        outputs = llm.generate([{"prompt_token_ids": prompt}], sp, use_tqdm=False)[
-            0
-        ].outputs
+        outputs = llm.generate([{"prompt_token_ids": prompt}], sp, use_tqdm=False)[0].outputs
         paths = [
             PathState(
                 list(o.token_ids),
@@ -300,19 +299,14 @@ def main():
     parser.add_argument("--warmup-id", help="Run one untimed question before clearing the cache")
     parser.add_argument("--calibration-size", type=int, default=32)
     parser.add_argument("--alternatives", type=int, default=2)
-    parser.add_argument(
-        "--tree6", type=int, nargs=3, default=[2, 1, 2], metavar=("M", "N", "T")
-    )
+    parser.add_argument("--tree6", type=int, nargs=3, default=[2, 1, 2], metavar=("M", "N", "T"))
     args = parser.parse_args()
     if "online_tree" in args.procedures and (
         args.threshold is None or not math.isfinite(args.threshold) or args.threshold < 0
     ):
         parser.error("online_tree requires an explicit nonnegative --threshold")
     m, n, t = args.tree6
-    if (
-        min(m, n, t, args.cap, args.alternatives, args.calibration_size) < 1
-        or m * (1 + n * t) != 6
-    ):
+    if min(m, n, t, args.cap, args.alternatives, args.calibration_size) < 1 or m * (1 + n * t) != 6:
         parser.error("Use positive counts and a six-path Tree6 shape")
     if not torch.cuda.is_available() or torch.cuda.device_count() != 1:
         parser.error("Expose exactly one CUDA GPU")
@@ -357,9 +351,7 @@ def main():
     threshold = args.threshold
     if threshold is None and any(p.startswith("dynamic") for p in args.procedures):
         train = read_jsonl(Path("datasets/train/minimal_1600.jsonl"))
-        indices = random.Random(args.seed).sample(
-            range(len(train)), args.calibration_size
-        )
+        indices = random.Random(args.seed).sample(range(len(train)), args.calibration_size)
         scores = []
         for i in indices:
             scores.extend(

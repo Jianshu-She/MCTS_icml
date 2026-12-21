@@ -21,6 +21,6 @@ echo "Tree6 on MATH500 with $model"
 echo "Results: $PWD/$out"
 # Two roots, one fork per root and two new branches per fork.
 python -u inference/latency.py --model "$model" --out "$out" --procedures tree6 \
-    --data datasets/eval/minimal_math500.jsonl --tree6 2 1 2 --seed 20250906 \
-    --temperature 1.2 --top-p 0.95 --min-p 0.0 --cap 1024
+  --data datasets/eval/minimal_math500.jsonl --tree6 2 1 2 --seed 20250906 \
+  --temperature 1.2 --top-p 0.95 --min-p 0.0 --cap 1024
 python inference/latency_report.py "$out" | tee "$out/tree6.md"

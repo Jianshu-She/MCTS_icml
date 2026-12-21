@@ -9,6 +9,7 @@ mixes gold and non-gold clusters); tvr = tv, or tr when tv is None.
 The "strict" grader in the results is (fx, tvr). CPU only; needs `pip install math-verify`.
   python3 strict_grader.py <predictions.jsonl> <out.json>
 """
+
 import functools
 import json
 import re
@@ -16,8 +17,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # repository root (openrlhf/)
-from openrlhf.utils import math_verifier as mv  # noqa: E402
 from math_verify import parse, verify  # noqa: E402
+
+from openrlhf.utils import math_verifier as mv  # noqa: E402
 
 OUT = Path("grades")  # callers set OUT before job()
 
@@ -32,10 +34,27 @@ def norm(s: str) -> str:
     s = s or ""
     s = s.replace("<|im_end|>", "").replace("<|endoftext|>", "")
     s = _strip_text(s)
-    for a, b in [("\\dfrac", "\\frac"), ("\\tfrac", "\\frac"), ("\\left", ""), ("\\right", ""),
-                 ("\\!", ""), ("\\,", ""), ("\\;", ""), ("\\:", ""), ("\\ ", ""), ("^\\circ", ""),
-                 ("^{\\circ}", ""), ("\\circ", ""), ("\\%", ""), ("%", ""), ("\\$", ""), ("$", ""),
-                 ("−", "-"), ("π", "\\pi"), ("\\displaystyle", "")]:
+    for a, b in [
+        ("\\dfrac", "\\frac"),
+        ("\\tfrac", "\\frac"),
+        ("\\left", ""),
+        ("\\right", ""),
+        ("\\!", ""),
+        ("\\,", ""),
+        ("\\;", ""),
+        ("\\:", ""),
+        ("\\ ", ""),
+        ("^\\circ", ""),
+        ("^{\\circ}", ""),
+        ("\\circ", ""),
+        ("\\%", ""),
+        ("%", ""),
+        ("\\$", ""),
+        ("$", ""),
+        ("−", "-"),
+        ("π", "\\pi"),
+        ("\\displaystyle", ""),
+    ]:
         s = s.replace(a, b)
     s = re.sub(r"\s+", "", s).lower().strip(".")
     s = re.sub(r"^[a-z]\s*=", "", s)  # leading 'x='
@@ -105,11 +124,22 @@ def job(args):
         box = bool(mv._last_balanced_box(f["response"]))
         tref = ref_equiv(t["answer"], g)
         rv = revote(t.get("candidate_answers", []), g)
-        res.append({"id": r["id"], "fs": bool(f["correct"]), "fr": fref, "fx": fref and not (trunc and not box),
-                    "trunc": trunc, "ts": bool(t["correct"]), "tr": tref,
-                    "tv": rv, "tvr": tref if rv is None else rv})
-    json.dump({"seed": seed, "method": method, "set": setname, "step": step, "path": str(path), "rows": res},
-              open(out, "w"))
+        res.append(
+            {
+                "id": r["id"],
+                "fs": bool(f["correct"]),
+                "fr": fref,
+                "fx": fref and not (trunc and not box),
+                "trunc": trunc,
+                "ts": bool(t["correct"]),
+                "tr": tref,
+                "tv": rv,
+                "tvr": tref if rv is None else rv,
+            }
+        )
+    json.dump(
+        {"seed": seed, "method": method, "set": setname, "step": step, "path": str(path), "rows": res}, open(out, "w")
+    )
     return str(out)
 
 
@@ -121,5 +151,7 @@ if __name__ == "__main__":
     tmp.replace(sys.argv[2])
     rows = json.load(open(sys.argv[2]))["rows"]
     n = len(rows)
-    print(f"n {n}  greedy stored {sum(r['fs'] for r in rows)} strict {sum(r['fx'] for r in rows)}  "
-          f"Tree30 stored {sum(r['ts'] for r in rows)} strict {sum(bool(r['tvr']) for r in rows)}")
+    print(
+        f"n {n}  greedy stored {sum(r['fs'] for r in rows)} strict {sum(r['fx'] for r in rows)}  "
+        f"Tree30 stored {sum(r['ts'] for r in rows)} strict {sum(bool(r['tvr']) for r in rows)}"
+    )

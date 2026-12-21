@@ -1,0 +1,17 @@
+# Formatting for the whole repository, from the repository root: `ruff check --select I --fix .` (import order), then
+# `ruff format .` (ruff 0.17.8, `uv tool install ruff`).
+line-length = 120
+target-version = "py312"
+# Preserve the upstream sources for comparison and for the TreeRL 7B patch.
+extend-exclude = [
+  "methods/treerl/openrlhf",
+  "methods/treerl/training/train_reinforce_ray.py",
+]
+
+[lint]
+# Import sorting (isort rules). `ruff check --fix .` sorts imports; `ruff format .` does the rest.
+extend-select = ["I"]
+
+[lint.isort]
+# This repository's own packages, sorted after third-party imports.
+known-first-party = ["openrlhf", "mcts_common"]

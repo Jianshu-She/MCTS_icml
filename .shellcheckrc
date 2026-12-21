@@ -1,0 +1,3 @@
+# shellcheck settings for every shell script in the repository.
+# SC1091: sourced files such as .venv/bin/activate exist only at run time.
+disable=SC1091

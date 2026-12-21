@@ -110,9 +110,7 @@ def majority_vote(nodes: list[GeneratedNode]) -> dict[str, Any]:
         }
 
     for cluster in clusters:
-        cluster["tie_score"] = mean(
-            item["mean_logprob"] for item in cluster["members"]
-        )
+        cluster["tie_score"] = mean(item["mean_logprob"] for item in cluster["members"])
     winner = max(clusters, key=lambda item: (len(item["members"]), item["tie_score"]))
     best = max(winner["members"], key=lambda item: item["mean_logprob"])
     return {
@@ -149,9 +147,7 @@ def flat_inference(
         n=1,
         allowed_token_ids=allowed_token_ids,
     )
-    outputs = llm.generate(
-        prompt_token_ids=prompt_ids, sampling_params=params, use_tqdm=False
-    )
+    outputs = llm.generate(prompt_token_ids=prompt_ids, sampling_params=params, use_tqdm=False)
     results = [
         {
             "response": request.outputs[0].text,
@@ -188,9 +184,7 @@ def charge_flat_to_tree_token_budget(
     shadow_prompts: list[list[int]] = []
     shadow_params: list[SamplingParams] = []
     shadow_mapping: list[int] = []
-    for problem_idx, (ids, flat_result, tree_result) in enumerate(
-        zip(prompt_ids, flat_results, tree_results)
-    ):
+    for problem_idx, (ids, flat_result, tree_result) in enumerate(zip(prompt_ids, flat_results, tree_results)):
         remaining = tree_result["generated_tokens"] - flat_result["generated_tokens"]
         if remaining < 0:
             raise RuntimeError(
@@ -198,6 +192,7 @@ def charge_flat_to_tree_token_budget(
                 f"problem={problem_idx} flat={flat_result['generated_tokens']} "
                 f"tree={tree_result['generated_tokens']}"
             )
+
         while remaining:
             chunk = min(max_tokens, remaining)
             shadow_prompts.append(ids)
@@ -223,9 +218,7 @@ def charge_flat_to_tree_token_budget(
             sampling_params=shadow_params,
             use_tqdm=False,
         )
-        for request, problem_idx, params in zip(
-            shadows, shadow_mapping, shadow_params
-        ):
+        for request, problem_idx, params in zip(shadows, shadow_mapping, shadow_params):
             generated = len(request.outputs[0].token_ids)
             if generated != params.max_tokens:
                 raise RuntimeError(
@@ -236,17 +229,12 @@ def charge_flat_to_tree_token_budget(
             charged_by_problem[problem_idx] += generated
             sequences_by_problem[problem_idx] += 1
 
-    for problem_idx, (flat_result, tree_result) in enumerate(
-        zip(flat_results, tree_results)
-    ):
+    for problem_idx, (flat_result, tree_result) in enumerate(zip(flat_results, tree_results)):
         flat_result["shadow_generated_tokens"] = charged_by_problem[problem_idx]
         flat_result["shadow_sequences"] = sequences_by_problem[problem_idx]
-        flat_result["charged_generated_tokens"] = (
-            flat_result["generated_tokens"] + charged_by_problem[problem_idx]
-        )
+        flat_result["charged_generated_tokens"] = flat_result["generated_tokens"] + charged_by_problem[problem_idx]
         flat_result["token_budget_difference"] = (
-            flat_result["charged_generated_tokens"]
-            - tree_result["generated_tokens"]
+            flat_result["charged_generated_tokens"] - tree_result["generated_tokens"]
         )
         if flat_result["token_budget_difference"] != 0:
             raise RuntimeError(
@@ -286,9 +274,7 @@ def tree_inference(
         allowed_token_ids=allowed_token_ids,
     )
 
-    tree_lists: list[list[list[GeneratedNode]]] = [
-        [[] for _ in range(m)] for _ in prompt_ids
-    ]
+    tree_lists: list[list[list[GeneratedNode]]] = [[[] for _ in range(m)] for _ in prompt_ids]
     root_prompts = []
     root_mapping = []
     for problem_idx, ids in enumerate(prompt_ids):
@@ -298,11 +284,12 @@ def tree_inference(
 
     if mark:
         mark("root_setup")
-    root_outputs = llm.generate(
-        prompt_token_ids=root_prompts, sampling_params=params, use_tqdm=False
-    )
+
+    root_outputs = llm.generate(prompt_token_ids=root_prompts, sampling_params=params, use_tqdm=False)
+
     if mark:
         mark("roots")
+
     for request, (problem_idx, tree_idx) in zip(root_outputs, root_mapping):
         output = request.outputs[0]
         node = TreeNode(
@@ -326,6 +313,7 @@ def tree_inference(
 
     if mark:
         mark("root_processing")
+
     for _ in range(l):
         expansion_tasks = []
         for problem_idx, problem_trees in enumerate(tree_lists):
@@ -334,25 +322,27 @@ def tree_inference(
                 entropy_tokens = []
                 for generated in generated_nodes:
                     node = generated.node
+
                     if not all(node.mask):
                         for token_idx in node.get_max_entropy_tokens(top_n=n):
-                            entropy_tokens.append(
-                                (-node.log_prob_list[token_idx], node.node_idx, token_idx, node)
-                            )
+                            entropy_tokens.append((-node.log_prob_list[token_idx], node.node_idx, token_idx, node))
+
                 entropy_tokens.sort(key=lambda item: item[0], reverse=True)
                 selected = entropy_tokens[:n]
+
                 for _, node_idx, split_idx, node in selected:
-                    problem_tasks.append(
-                        (problem_idx, tree_idx, node_idx, split_idx, node)
-                    )
+                    problem_tasks.append((problem_idx, tree_idx, node_idx, split_idx, node))
+
             # Match the repository manager's ``expansion_tasks * T`` request
             # order while retaining cross-problem batching.
             expansion_tasks.extend(problem_tasks * t)
 
         if not expansion_tasks:
             break
+
         if mark:
             mark("fork_selection")
+
         branch_prompts = []
         branch_params = []
         runnable_tasks = []
@@ -360,8 +350,10 @@ def tree_inference(
             problem_idx, _, _, split_idx, node = task
             prefix_ids = node.get_prefix_ids(split_idx)
             remaining_tokens = node_max_tokens - len(prefix_ids)
+
             if remaining_tokens <= 0:
                 continue
+
             branch_prompts.append(prompt_ids[problem_idx] + prefix_ids)
             branch_params.append(
                 SamplingParams(
@@ -377,21 +369,28 @@ def tree_inference(
                     allowed_token_ids=allowed_token_ids,
                 )
             )
+
             runnable_tasks.append(task)
+
         if not runnable_tasks:
             break
+
         if mark:
             mark("branch_setup")
+
         branch_outputs = llm.generate(
             prompt_token_ids=branch_prompts,
             sampling_params=branch_params,
             use_tqdm=False,
         )
+
         if mark:
             mark("branches")
+
         for request, task in zip(branch_outputs, runnable_tasks):
             problem_idx, tree_idx, parent_idx, split_idx, parent = task
             output = request.outputs[0]
+
             node = TreeNode(
                 tree_idx=tree_idx,
                 node_idx=len(tree_lists[problem_idx][tree_idx]),
@@ -406,12 +405,14 @@ def tree_inference(
                 max_length=node_max_tokens,
             )
             parent.add_child(node, split_idx)
+
             path_tokens = len(node.aggregate_token_ids) + len(node.token_id_list)
+
             if path_tokens > node_max_tokens:
                 raise RuntimeError(
-                    "Tree inference response path exceeded its token cap: "
-                    f"{path_tokens} > {node_max_tokens}"
+                    f"Tree inference response path exceeded its token cap: {path_tokens} > {node_max_tokens}"
                 )
+
             tree_lists[problem_idx][tree_idx].append(
                 GeneratedNode(
                     node,
@@ -423,12 +424,16 @@ def tree_inference(
 
     if mark:
         mark("branch_processing")
+
     results = []
     for problem_trees in tree_lists:
         generated = [node for tree in problem_trees for node in tree]
+
         vote = majority_vote(generated)
+
         path_lengths = [full_path_logprob(node.node)[1] for node in generated]
         cap_hits = sum(length >= node_max_tokens for length in path_lengths)
+
         vote.update(
             {
                 "generated_tokens": sum(node.generated_tokens for node in generated),
@@ -439,9 +444,12 @@ def tree_inference(
                 "max_path_tokens": max(path_lengths, default=0),
             }
         )
+
         results.append(vote)
+
         if mark:
             vote["root_tokens"] = sum(tree[0].generated_tokens for tree in problem_trees)
+
     return results
 
 
@@ -491,8 +499,7 @@ def main() -> None:
         allowed_token_ids,
     )
     print(
-        f"[eval] flat answers done in {time.monotonic() - stage_start:.1f}s; "
-        "starting EPTree generation",
+        f"[eval] flat answers done in {time.monotonic() - stage_start:.1f}s; starting EPTree generation",
         flush=True,
     )
     stage_start = time.monotonic()
@@ -537,8 +544,7 @@ def main() -> None:
         allowed_token_ids=allowed_token_ids,
     )
     print(
-        f"[eval] flat token charge matched in "
-        f"{time.monotonic() - stage_start:.1f}s",
+        f"[eval] flat token charge matched in {time.monotonic() - stage_start:.1f}s",
         flush=True,
     )
 
@@ -569,44 +575,21 @@ def main() -> None:
         "tree_correct": sum(item["tree"]["correct"] for item in predictions),
         "flat_answer_decode_token_cap": args.node_max_tokens,
         "flat_answer_sequences": 1,
-        "flat_mean_discarded_budget_sequences": mean(
-            item["flat"]["shadow_sequences"] for item in predictions
-        ),
+        "flat_mean_discarded_budget_sequences": mean(item["flat"]["shadow_sequences"] for item in predictions),
         "tree_generated_sequences_cap": sequences_per_tree,
-        "tree_mean_generated_sequences": mean(
-            item["tree"]["generated_sequences"] for item in predictions
-        ),
-        "tree_min_generated_sequences": min(
-            item["tree"]["generated_sequences"] for item in predictions
-        ),
-        "tree_max_generated_sequences": max(
-            item["tree"]["generated_sequences"] for item in predictions
-        ),
-        "flat_mean_generated_tokens": mean(
-            item["flat"]["generated_tokens"] for item in predictions
-        ),
-        "tree_mean_generated_tokens": mean(
-            item["tree"]["generated_tokens"] for item in predictions
-        ),
-        "flat_mean_charged_generated_tokens": mean(
-            item["flat"]["charged_generated_tokens"] for item in predictions
-        ),
-        "flat_answer_cap_hit_rate": mean(
-            item["flat"]["hit_token_cap"] for item in predictions
-        ),
-        "mean_generated_token_budget_difference": mean(
-            item["flat"]["token_budget_difference"] for item in predictions
-        ),
+        "tree_mean_generated_sequences": mean(item["tree"]["generated_sequences"] for item in predictions),
+        "tree_min_generated_sequences": min(item["tree"]["generated_sequences"] for item in predictions),
+        "tree_max_generated_sequences": max(item["tree"]["generated_sequences"] for item in predictions),
+        "flat_mean_generated_tokens": mean(item["flat"]["generated_tokens"] for item in predictions),
+        "tree_mean_generated_tokens": mean(item["tree"]["generated_tokens"] for item in predictions),
+        "flat_mean_charged_generated_tokens": mean(item["flat"]["charged_generated_tokens"] for item in predictions),
+        "flat_answer_cap_hit_rate": mean(item["flat"]["hit_token_cap"] for item in predictions),
+        "mean_generated_token_budget_difference": mean(item["flat"]["token_budget_difference"] for item in predictions),
         "max_abs_generated_token_budget_difference": max(
-            abs(item["flat"]["token_budget_difference"])
-            for item in predictions
+            abs(item["flat"]["token_budget_difference"]) for item in predictions
         ),
-        "tree_path_cap_hit_rate": mean(
-            item["tree"]["path_cap_hit_rate"] for item in predictions
-        ),
-        "tree_max_observed_path_tokens": max(
-            item["tree"]["max_path_tokens"] for item in predictions
-        ),
+        "tree_path_cap_hit_rate": mean(item["tree"]["path_cap_hit_rate"] for item in predictions),
+        "tree_max_observed_path_tokens": max(item["tree"]["max_path_tokens"] for item in predictions),
         "tree_parameters": {
             "m": args.m,
             "n": args.n,
@@ -619,9 +602,7 @@ def main() -> None:
         "top_p": args.top_p,
         "tokenizer_vocab_size": len(tokenizer),
         "lm_head_vocab_size": llm.llm_engine.model_config.get_vocab_size(),
-        "unassigned_lm_head_tokens_suppressed": (
-            llm.llm_engine.model_config.get_vocab_size() - len(tokenizer)
-        ),
+        "unassigned_lm_head_tokens_suppressed": (llm.llm_engine.model_config.get_vocab_size() - len(tokenizer)),
         "seed": args.seed,
     }
     output_dir = Path(args.output_dir) / args.method / f"step_{args.step:03d}"

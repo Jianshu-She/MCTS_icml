@@ -12,9 +12,7 @@ def main():
     out = Path(out_name)
     devices = os.environ.get("CUDA_VISIBLE_DEVICES", "").split(",")
     if len(devices) != 2 or len(set(devices)) != 2 or not all(devices):
-        raise SystemExit(
-            f"Expected two distinct Slurm CUDA_VISIBLE_DEVICES entries, got {devices}"
-        )
+        raise SystemExit(f"Expected two distinct Slurm CUDA_VISIBLE_DEVICES entries, got {devices}")
     models = {"iid6": iid, "tree30": tree}
     finished = set()
 
@@ -39,9 +37,7 @@ def main():
         log = out / f"{proc}.log"
         print(f"GPU {device} starting {proc}, log {log}", flush=True)
         with log.open("w") as stream:
-            subprocess.run(
-                cmd, env=env, stdout=stream, stderr=subprocess.STDOUT, check=True
-            )
+            subprocess.run(cmd, env=env, stdout=stream, stderr=subprocess.STDOUT, check=True)
 
     def report():
         runs = [str(out / p) for p in models if p in finished]
@@ -50,18 +46,13 @@ def main():
             text=True,
         )
         temp = out / "table-a.md.tmp"
-        temp.write_text(
-            f"# {mode}\n\nCompleted {len(runs)} of {len(models)} procedures.\n\n{table}"
-        )
+        temp.write_text(f"# {mode}\n\nCompleted {len(runs)} of {len(models)} procedures.\n\n{table}")
         temp.replace(out / "table-a.md")
         print(table, flush=True)
 
     errors = []
     with ThreadPoolExecutor(max_workers=2) as pool:
-        jobs = {
-            pool.submit(run, device, proc): proc
-            for device, proc in zip(devices, models, strict=True)
-        }
+        jobs = {pool.submit(run, device, proc): proc for device, proc in zip(devices, models, strict=True)}
         for job in as_completed(jobs):
             proc = jobs[job]
             try:
