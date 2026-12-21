@@ -23,6 +23,23 @@ TreeRL scored 1.2 percentage points below chain training with greedy decoding an
 question by question. The [external results across 19 matched pairs](../../../../methods/treerl/results/math500/table.txt)
 give context for this selected checkpoint.
 
+### H200 NVL with the locked uv environment
+
+Job 25131 repeated both checkpoints on MATH500 with the same single evaluation seed. All 1,000
+greedy responses matched the saved H200 runs. Three Tree30 winning answers changed, all for the
+chain-trained model. Only one grade changed, on `test/precalculus/1082.json`. Both environments
+agreed when grading the same saved answers. See the [run record](../work/layout-uv.md#2026-12-21--repeated-15b-inference-in-uv-on-an-h200-nvl).
+
+| Decoding | Tree in uv | Chain in uv | Tree − chain in uv | Saved H200 gap | Published gap |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Greedy | 351 (70.2%) | 357 (71.4%) | −6 | −6 | −6 |
+| Tree30 | 387 (77.4%) | 376 (75.2%) | +11 | +10 | +9 |
+
+In a separate [paired logits check](../work/layout-uv.md#2026-12-21--compared-15b-logits-and-outputs-on-the-same-h200),
+the two environments matched on every logit fingerprint and generated output for both checkpoints.
+The check covered all 500 greedy questions and the last 30 Tree30 questions. Changing the Tree30
+batch changes the sampling sequence, so the check cannot explain the earlier full-run discrepancy.
+
 ### Same checkpoints on A100-SXM4-40GB
 
 The table above ran on H200s. On A100s the same checkpoints give different per-question labels; the uv env and the

@@ -76,6 +76,96 @@ their own copy of an RL framework (verl), so they cannot share one Python enviro
 
 ## History
 
+### 2026-12-21 — Compared 1.5B logits and outputs on the same H200
+
+The user requested a direct check of logits and outputs and approved 500 greedy questions and
+Tree30 on questions 471–500 for each checkpoint. The last 30 include every earlier difference.
+Each fresh pair used the original root `.venv` as baseline and changed only to the locked uv
+environment. The shorter Tree30 batch changes the sampling sequence relative to the full benchmark.
+The historical files lack logits, so this check cannot recover the earlier 4–4 tie scores.
+
+The agent recorded a BLAKE3 digest of the 151,936 raw BF16 logits per generated token before
+masking or sampling. The comparison aligns each request by its prompt and generated token prefix.
+It omits vLLM steps beyond the returned sequence. It also compares the actual first-token logit
+vectors for all 31 requests per checkpoint on `test/precalculus/1082.json`. The diagnostic skips
+the discarded continuations used only for budget accounting after answer generation.
+
+All 1,238,487 full-vector fingerprints matched, as did all 62 directly saved first-token vectors.
+The 1,000 greedy completions and 1,800 Tree30 candidate paths matched across environments, including
+token IDs, response texts, Tree30 token log probabilities, path scores, votes and grades. All greedy
+response texts also matched their respective full benchmark runs.
+
+| Checkpoint | Greedy vectors | Root vectors | Branch vectors | Mismatches |
+| --- | ---: | ---: | ---: | ---: |
+| Chain | 264,743 | 105,756 | 245,607 | 0 |
+| Tree | 266,960 | 106,066 | 249,355 | 0 |
+
+On `test/precalculus/1082.json`, both chain-trained runs tied 5–5. The mean log probability for `8/15` was
+−0.05800015 versus −0.06107013 for the other cluster. Both chose the correct answer.
+
+Run at `04fdd75` with `git.diff` and the diagnostic scripts in `outputs/env-check-25131/logits/`.
+Slurm 25131, one H200 NVL, BF16, vLLM 0.8.5 V0. Training seed 45, update 50, single evaluation
+seed 20250906, `datasets/eval/minimal_math500.jsonl`. See `capture.py` and `run.sh` for settings,
+`compare.py` for paired comparisons and `votes.py` for reconstruction from token log probabilities.
+
+### 2026-12-21 — Repeated 1.5B inference in uv on an H200 NVL
+
+Baseline from jobs 24308 and 24309. The change was the Python environment. The user approved both
+checkpoints in uv with the same single evaluation seed. The 20 checkpoint files matched the saved
+Hugging Face metadata for `Jianshu001/tree-vs-chain-qwen2.5-math-1.5b` revision `2039684`.
+Each vLLM engine logged the same settings as its baseline. See the [score comparison](../knowledge/results.md#h200-nvl-with-the-locked-uv-environment).
+
+| Training | Decoding | Saved | uv | Changed response texts | Changed answers | Changed grades |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Tree | Greedy | 351 | 351 | 0 | 0 | 0 |
+| Tree | Tree30 | 387 | 387 | 1 | 0 | 0 |
+| Chain | Greedy | 357 | 357 | 0 | 0 | 0 |
+| Chain | Tree30 | 377 | 376 | 12 | 3 | 1 |
+
+All 6,000 extracted root answers matched. The 74 changed branch answers out of 24,000 were confined
+to questions 471–500 in input order. One tree-trained Tree30 response changed on
+`test/intermediate_algebra/1930.json`. Candidates 8 and
+9 differed. The repository grader groups the new fragment `1 =` with `1`, raising the winning count
+from 13 to 14. Both runs chose `1` and were graded incorrect.
+
+Chain-trained Tree30 generated 923 fewer tokens across the 500 questions. Each question still had
+30 candidates and an exactly matched flat token charge. On `test/precalculus/1082.json`, the correct
+answer `8/15` had four votes in both runs. A cluster of incomplete answers mentioning `15/17` rose
+from three votes to four and won the tie in uv. The two other changed winners on
+`test/intermediate_algebra/1350.json` and `test/intermediate_algebra/1930.json` remained incorrect.
+Both environments reproduced every grade and winning vote count on both sets of saved predictions.
+This comparison cannot distinguish environment effects on generation from run-to-run variation.
+
+Run at `04fdd75` with a clean tracked tree at launch. Training seed 45, update 50, evaluation seed
+20250906, `datasets/eval/minimal_math500.jsonl`, BF16, vLLM V0, `methods/treerl/uv.lock`.
+Slurm 25131, one H200 NVL. Local files in `outputs/env-check-25131/` include `run.sh`, `git.diff`,
+`sha256sums`, package lists, logs and `uv/<arm>/step_050/`. The two graders produced identical
+`comparison.json` and `comparison-original-grader.json`. Run `differences.py` from the repository
+root to regenerate the two per-question difference reports.
+
+### 2026-12-21 — Checked the locked environment against saved H200 predictions
+
+The user chose a fresh uv evaluation of both 1.5B checkpoints against the [saved H200 runs](readme-1.5b.md).
+The allocated GPU is an H200 NVL. The agent used the committed evaluator directly from the repository root.
+`methods/treerl/inference/readme-1.5b.sbatch` still assumes the old locations of the environment, evaluator
+and reference labels. The evaluator, tree node and grader have identical Python syntax trees at `19f36b5`
+and `04fdd75`. The original jobs did not archive their exact source diff.
+
+Synced `methods/treerl/.venv` with uv 0.13.16 and Python 3.12.16. The lock check, dependency check, all
+eight inference tests and evaluator import passed. The original root environment matches its saved
+`.venv/installed.txt`. Of 212 packages in both environments, 17 differ in version, including NumPy
+(1.26.4 to 2.2.6) and CuPy (13.6.0 to 14.2.0). Both have torch 2.6.0, vLLM 0.8.5,
+transformers 4.51.1 and math-verify 0.9.0.
+
+Both environments reproduced the 2,000 saved grades and 1,000 Tree30 winning vote counts. All IDs,
+question texts, gold answers, 30-candidate counts and token budgets checked out. The saved winners
+were among the leaders in all 23 tied votes (11 tree, 12 chain). The files omit candidate log
+probabilities, so the tie-breaking calculation could not be replayed from them.
+
+Run at `04fdd75` using `outputs/env-check-25131/verify.py` in each environment on jobs 24308 and 24309.
+Single seed 20250906, training seed 45, update 50, `datasets/eval/minimal_math500.jsonl`.
+The two reports `audit-original.json` and `audit-uv.json` in `outputs/env-check-25131/` are identical.
+
 ### 2026-12-21: uv env vs `mcts` env, full MATH500, same checkpoints, A100
 
 Baseline: original `mcts` conda env plus an IPython-only overlay (14 packages `mcts` lacks, installed with `--no-deps`

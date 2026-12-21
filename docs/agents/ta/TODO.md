@@ -2,6 +2,12 @@
 
 Move a problem to the relevant feature's Next steps when a fix is planned.
 
+### 2026-12-21 — Update the 1.5B reproduction launcher for the new layout
+
+[`readme-1.5b.sbatch`](../../../methods/treerl/inference/readme-1.5b.sbatch) still expects the old
+root environment, evaluator and reference paths. The [H200 comparison](work/layout-uv.md)
+used the evaluator directly with `uv run --project methods/treerl --locked` from the repository root.
+
 ### 2026-12-17 — Future work on tree training and inference (later)
 
 1. Retrain the baseline and tree models using the paper's training methods and update counts.
