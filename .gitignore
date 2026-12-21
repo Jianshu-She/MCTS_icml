@@ -1,11 +1,12 @@
 __pycache__/
 *.pyc
 outputs/
+# Checkpoint folders; the openrlhf package's own models/ code is not one.
 models/
+!methods/treerl/openrlhf/models/
 *.safetensors
 wandb/
-/.venv/
-/openrlhf/models
+.venv/
 /docs/slurm.local.md
-qwen7b/build/
-qwen7b/outputs/
+methods/treerl/qwen7b/build/
+methods/treerl/qwen7b/outputs/
