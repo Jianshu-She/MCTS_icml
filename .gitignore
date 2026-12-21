@@ -10,3 +10,4 @@ wandb/
 /docs/slurm.local.md
 methods/treerl/qwen7b/build/
 methods/treerl/qwen7b/outputs/
+.env

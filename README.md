@@ -23,32 +23,63 @@ MATH-test problems, then re-tested on the 1,704 remaining MATH-test problems. Th
 ([1.5B](https://huggingface.co/Jianshu001/tree-vs-chain-qwen2.5-math-1.5b),
 [7B](https://huggingface.co/Jianshu001/tree-vs-chain-qwen2.5-7b-instruct)) have the full settings and numbers.
 
-![mismatch checkpoints](qwen7b/analysis/mismatch_checkpoints.png)
+![mismatch checkpoints](methods/treerl/qwen7b/analysis/mismatch_checkpoints.png)
 
-## Train
+## Layout
+
+The released results above use TreeRL. Each method has its own framework source, launchers,
+`pyproject.toml` and `uv.lock`. Use its directory as the working directory for experiments.
+
+| Method | Training options | Evaluation |
+| --- | --- | --- |
+| [TreeRL](methods/treerl/) | EPTree or independent chains with OpenRLHF | Greedy, Tree30 and latency procedures |
+
+[`common/`](common/) holds code shared by the methods and is installed editable in each environment.
+
+## Install
+
+Install [uv](https://docs.astral.sh/uv/). From the repository root, choose the method you need.
 
 ```bash
-pip install -r requirements.txt
-# 1.5B (code at the repo root): arm, seed
-training/train.sh tree 44
+(cd methods/treerl && uv sync --locked)
+```
+
+For TreeRL on GPU nodes, set `CUDA_HOME` before importing DeepSpeed, for example with
+`module load nvidia/cuda/12.0`.
+
+Machine-specific settings go in `.env` at the repository root (git-ignored; copy [`.env.example`](.env.example)):
+where outputs go (`OUTPUT_ROOT`), wandb logging (`WANDB_PROJECT`, `WANDB_ENTITY`, after `wandb login`) and mirroring
+runs to a Hugging Face bucket (`HF_BUCKET`, after `uv tool install huggingface_hub` and `hf auth login`). Without it,
+outputs stay in `methods/<method>/outputs` and nothing is uploaded.
+
+## Train TreeRL
+
+Run from `methods/treerl/`:
+
+```bash
+# 1.5B: arm, seed; or both arms and their evaluation for one seed on an 8-GPU node
+uv run training/train-1.5b.sh tree 44
+sbatch training/tree-vs-chain-1.5b.sbatch 44
 # 7B: build the patched code once, build the base model view, then variant (m7i | m7p | lr5), arm, seed
 qwen7b/setup_code.sh
 QWEN7B_INSTRUCT=<Qwen2.5-7B-Instruct> QWEN_MATH7B_INSTRUCT=<Qwen2.5-Math-7B-Instruct> \
-  python3 qwen7b/training/build_mathsys_view.py models/Qwen2.5-7B-Instruct-mathsys
-BASE_MODEL=models/Qwen2.5-7B-Instruct-mathsys GPUS=0,1,2,3 qwen7b/training/train.sh lr5 tree 42
+  uv run qwen7b/training/build_mathsys_view.py models/Qwen2.5-7B-Instruct-mathsys
+BASE_MODEL=models/Qwen2.5-7B-Instruct-mathsys GPUS=0,1,2,3 uv run qwen7b/training/train-7b.sh lr5 tree 42
 ```
 
-## Evaluate
+## Evaluate TreeRL
+
+Run from `methods/treerl/`:
 
 ```bash
 # 1.5B
-inference/eval_run.sh tree outputs/seed44_tree
+uv run inference/eval-1.5b.sh tree outputs/seed44_tree
 # 7B: one checkpoint on one set (math500 | heldout500 | ext), then screen, confirm and plot
-qwen7b/eval/eval.sh lr5 qwen7b/outputs/lr5/seed42_tree/ckpt/_actor_global_step70 ext qwen7b/outputs/lr5/seed42_tree tree 70
-python3 qwen7b/analysis/screen.py --root qwen7b/outputs/lr5 --updates 100
-python3 qwen7b/analysis/convince.py --root qwen7b/outputs/lr5 --pair seed42_tree@70:seed42_tree@60
-python3 qwen7b/analysis/plot_mismatch.py
+uv run qwen7b/eval/eval-7b.sh lr5 qwen7b/outputs/lr5/seed42_tree/ckpt/_actor_global_step70 ext qwen7b/outputs/lr5/seed42_tree tree 70
+uv run qwen7b/analysis/screen.py --root qwen7b/outputs/lr5 --updates 100
+uv run qwen7b/analysis/convince.py --root qwen7b/outputs/lr5 --pair seed42_tree@70:seed42_tree@60
+uv run qwen7b/analysis/plot_mismatch.py
 ```
 
-`qwen7b/README.md` lists the 7B files and variants. Apache License 2.0, inherited from TreeRL and OpenRLHF (`LICENSE`,
+[`methods/treerl/qwen7b/README.md`](methods/treerl/qwen7b/README.md) lists the 7B files and variants. Apache License 2.0, inherited from TreeRL and OpenRLHF (`LICENSE`,
 `NOTICE`).
