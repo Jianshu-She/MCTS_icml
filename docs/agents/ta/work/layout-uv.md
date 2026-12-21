@@ -69,12 +69,19 @@ their own copy of an RL framework (verl), so they cannot share one Python enviro
 
 ## Next steps
 
-1. On the H100 cluster: build the previous env from `requirements.txt` and the uv env (`uv sync --locked`), run the
-   seed 45 update 50 tree and chain evaluations in both, and compare them question by question.
-2. Delete `requirements.txt` after that comparison (user, 2026-12-21: keep it until then).
-3. Training pilot: 3 updates per arm (needs 4+ GPUs, `LAYOUT=4gpu`), to measure time per update.
+Run a training pilot of three updates per arm on at least four GPUs (`LAYOUT=4gpu`) to measure time per update.
 
 ## History
+
+### 2026-12-21 — Merged the uv layout into ta-dev
+
+The user requested the merge and removal of the root `requirements.txt` after the H200 checks.
+Fast-forwarded `ta-dev` from `53180dc` to `04fdd75` and removed the merged local `feat/layout-uv`
+branch. The legacy dependency list remains available at `04fdd75:requirements.txt`. The comparison
+ran on H200 NVL hardware. No H100 run was performed.
+
+After removing the file, `uv lock --check`, `uv sync --locked --check` and `uv pip check` passed for
+`methods/treerl`. All eight inference tests passed.
 
 ### 2026-12-21 — Compared 1.5B logits and outputs on the same H200
 
