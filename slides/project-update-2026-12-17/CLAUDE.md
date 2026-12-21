@@ -5,11 +5,11 @@ Follow the slides skill and its writing rules. No speaker notes requested.
 
 ## Sources relative to the repository root
 
-- README.md and results/math500/ for reference scores.
+- README.md and methods/treerl/results/math500/ for reference scores.
 - outputs/ for the original predictions, summaries, configs and timings.
 - docs/agents/ta/knowledge/ for the conference response, data provenance and grading check.
 - 49567_Is_Tree_RL_Losing_to_Sta.pdf, sections 3 and 4 and appendices A and D.
-- training/train.sh and inference/ for implementation details.
+- methods/treerl/training/train-1.5b.sh and methods/treerl/inference/ for implementation details.
 
 ## Compiler: pdfLaTeX (Overleaf compatibility)
 

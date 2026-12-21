@@ -15,7 +15,7 @@ The earlier six-response runs used different decoding budgets from the README. C
 
 ## What we did
 
-[Slurm launcher](../../../../inference/readme-1.5b.sbatch) evaluates each checkpoint on MATH500, then compares correctness by question ID with [reference labels](../../../../results/math500/per_question_correct.json).
+[Slurm launcher](../../../../methods/treerl/inference/readme-1.5b.sbatch) evaluates each checkpoint on MATH500, then compares correctness by question ID with [reference labels](../../../../methods/treerl/results/math500/per_question_correct.json).
 
 ### Decisions
 

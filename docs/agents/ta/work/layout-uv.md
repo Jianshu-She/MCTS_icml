@@ -1,0 +1,211 @@
+---
+status: in progress
+parent:
+depends-on: []
+updated: 2026-12-21
+---
+
+# Per-method layout with uv environments
+
+**Outcome:** {when done}
+
+## Problem
+
+The repository mixed TreeRL code, shared data and results at the root, used an unpinned `requirements.txt`, and
+could not train: `openrlhf/models` was never committed. Baselines from other papers (TreePO, Tree-GRPO) each ship
+their own copy of an RL framework (verl), so they cannot share one Python environment.
+
+## What we did
+
+- `methods/treerl/`: everything TreeRL-based (`openrlhf/`, `training/`, `inference/`, `configs/`, `qwen7b/`,
+  `results/`), moved with `git mv`. `methods/treerl/datasets` is a symlink to the shared `datasets/`, so scripts
+  that `cd` into the method folder keep their relative paths.
+- `methods/treerl/pyproject.toml` + `uv.lock`: Python 3.12, direct dependencies pinned to the `mcts` conda env,
+  `vllm` Linux-only, `package = false`. No `environments` limit: the lock covers every platform; it installs on
+  Linux x86_64 and Apple-silicon macOS (torch or vllm have no builds for Intel Mac or Linux ARM).
+- `methods/treerl/UPSTREAM.md`: source commit and local changes.
+- `common/` (`mcts-common`): package skeleton for shared code, installed into the TreeRL env as an editable path
+  dependency. Empty for now.
+- `openrlhf/models/` restored from TreeRL `63ea99e`, with the `HfDeepSpeedConfig` import fixed for transformers
+  4.51.1. `.gitignore` re-includes it.
+- Formatting: `ruff.toml` at the root (line length 120; copied TreeRL code excluded), `ruff check --select I --fix .`
+  (import order; `openrlhf` counted as first-party) then `ruff format .`; shell
+  scripts with `shfmt -i 2 -ci -bn`. ruff 0.17.8, shfmt 3.15.0 (`shfmt-py`), shellcheck 0.12.0 (`shellcheck-py`) and
+  huggingface_hub 2.8.0 (`hf`, for buckets) are uv tools (`uv tool install ...`), on `PATH` via `~/ta/.local/bin`. The long command lines in
+  `training/train.sh`, `qwen7b/training/train.sh`, `inference/eval_run.sh`, `qwen7b/eval/eval.sh` and
+  `training/slurm_seed.sbatch` (now `training/tree-vs-chain-1.5b.sbatch`) were rewritten as one-flag-per-line bash arrays.
+
+- Settings: `.env` at the repository root (git-ignored; `.env.example` documents it), read by
+  `scripts/load-env.sh` without overriding variables already set. `OUTPUT_ROOT` (outputs in `$OUTPUT_ROOT/treerl`,
+  default `methods/treerl/outputs`), `WANDB_PROJECT`/`WANDB_ENTITY`, `HF_BUCKET`.
+- wandb: `training/train-1.5b.sh` passes the trainer's existing `--use_wandb` flags when `WANDB_PROJECT` is set; run
+  `seed<S>_<arm>`, group `1.5b-seed<S>`, a fixed id per output folder.
+- Bucket: `training/sync_outputs.sh <run_dir> <hf://buckets/...> [--watch]` runs `hf sync`, skipping checkpoints
+  without `checkpoint_complete.json` and DeepSpeed states, never deleting. `train-1.5b.sh` runs it every 10 min and
+  once at exit (also on failure); `training/tree-vs-chain-1.5b.sbatch` syncs again after evaluation. Layout
+  `$HF_BUCKET/treerl/<run>`.
+- Script names say the model: `training/train-1.5b.sh`, `inference/eval-1.5b.sh`, `inference/iid6-1.5b.sbatch`,
+  `qwen7b/training/train-7b.sh`, `qwen7b/eval/eval-7b.sh`, `training/tree-vs-chain-1.5b.sbatch`.
+
+### Decisions
+
+- **Layout A: one repository, one uv project per method, shared `common/`** (user). Rejected: porting every method
+  into one trainer (B), separate repositories (C).
+- **Upstream code is copied in, not added as submodules** (agent, agreed by user): edits are ordinary commits, one
+  commit hash describes a run.
+- **No `environments` in `[tool.uv]`** (user, 2026-12-21): shorter `pyproject.toml`; unsupported platforms fail at
+  `uv sync` instead of at `uv lock`.
+- **Pin to the `mcts` env versions** (user). Exact transitive versions live only in `uv.lock`; `pyproject.toml`
+  stays short (user, rejecting a 198-line `constraint-dependencies` list).
+- **Keep `requirements.txt` until the env is verified, then delete it** (user).
+- **Machine settings in a git-ignored `.env`, no symlinks** (user): `/nfs-stor` does not exist on every cluster.
+- **Bucket `hf://buckets/timur-aisin/MCTS`, layout `treerl/<run>`; keep local checkpoints** (user). wandb entity
+  `timur-aisin-mbzuai`, project `mcts-icml` (agent: the account's default entity, project name chosen).
+- **`hf` from a uv tool, not the training env** (agent, user agreed): buckets need huggingface_hub >= 2, while
+  transformers 4.51.1 and tokenizers 0.21.4 require < 1.0.
+- **Do not reformat copied TreeRL code** (agent): keeps diffs against upstream readable and the 7B patch applying.
+- **deepspeed is built without torch in its build env** (agent): matches how the `mcts` copy was built
+  (`accelerator_name='cpu'`, no prebuilt ops).
+
+## Next steps
+
+1. On the H100 cluster: build the previous env from `requirements.txt` and the uv env (`uv sync --locked`), run the
+   seed 45 update 50 tree and chain evaluations in both, and compare them question by question.
+2. Delete `requirements.txt` after that comparison (user, 2026-12-21: keep it until then).
+3. Training pilot: 3 updates per arm (needs 4+ GPUs, `LAYOUT=4gpu`), to measure time per update.
+
+## History
+
+### 2026-12-21: uv env vs `mcts` env, full MATH500, same checkpoints, A100
+
+Baseline: original `mcts` conda env plus an IPython-only overlay (14 packages `mcts` lacks, installed with `--no-deps`
+into `/nfs-stor/qirong.ho/ta/outputs/env-check-511134/ipython-overlay`; TreeRL imports IPython at load time). Change:
+uv env. Single run each, 500 questions, seed 45 update 50 checkpoints:
+
+| Checkpoint | Mode | uv | `mcts` | Questions changed | Identical response text |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Tree | Greedy | 355 | 355 | 0 | 500/500 |
+| Tree | Tree30 | 380 | 380 | 0 | not compared |
+| Chain | Greedy | 359 | 359 | 0 | 500/500 |
+| Chain | Tree30 | 375 | 375 | 0 | 500/500 |
+
+Tree − chain on A100: greedy −4, Tree30 +5 (README, external: −6, +9). Against the published labels (external) on
+A100: chain greedy 359 vs 357 (22 changed), Tree30 375 vs 377 (30 changed).
+Run: commit 53180dc (diff saved as `git.diff` in each output folder) · data `datasets/eval/minimal_math500.jsonl` ·
+seed 20250906 · envs `methods/treerl/uv.lock` and `mcts` (`packages.txt` in the `mcts` folders) · jobs 511134 (gpu-16)
+and 511343 (gpu-58, tree in `mcts`), A100-SXM4-40GB · raw outputs `/nfs-stor/qirong.ho/ta/outputs/env-check-511134/`
+`{full500,tree500-mcts,chain500-mcts,chain500-uv}/`
+
+Uploaded to wandb: run https://wandb.ai/timur-aisin-mbzuai/mcts-icml/runs/pgzfndnc (results table), artifact
+`math500-env-check-seed45-step50` (predictions, summaries, git diffs, package lists for the four runs).
+
+State: uv env reproduces the `mcts` env exactly on both checkpoints.
+
+### 2026-12-21: `environments` removed from `[tool.uv]`
+
+Re-locked without it: 223 packages (was 225). Linux x86_64 versions unchanged; on macOS opentelemetry goes from
+1.46.2 to the Linux version 1.26.0 (one version instead of a per-platform split); `colorama` (Windows) and
+`httpx2-jsfetch` (emscripten) added. `uv sync --locked --dry-run` on gpu-16: no changes. Not checked: install on a Mac.
+
+### 2026-12-21: Import sorting with ruff
+
+Added ruff's `I` rules (isort) to `ruff.toml`, with `openrlhf` and `mcts_common` as first-party so they sort after
+third-party packages and stay below the `sys.path.insert` lines. Re-sorted 7 import blocks in 6 files
+(`inference/evaluate_checkpoint.py`, `inference/latency.py`, `qwen7b/eval/evaluate_m7.py`,
+`qwen7b/grading/strict_grader.py`, `qwen7b/training/build_mathsys_view.py`, `qwen7b/analysis/plot_mismatch.py`).
+Checked: unit tests 8/8; every changed module compiles and imports in the uv env (`build_mathsys_view.py` needs its
+two model-path variables at import, as before); `evaluate_checkpoint.py --help` runs; `ruff check --select I` and
+`ruff format --check` clean. Plain `ruff check .` reports 29 other findings (mostly SIM115) in our files; not fixed.
+
+### 2026-12-21: Full MATH500 check of the uv env on an A100
+
+Baseline: published per-question labels for seed 45 tree update 50 (`methods/treerl/results/math500/
+per_question_correct.json`, external) and the 2026-12-17 H200 reproduction ([readme-1.5b](readme-1.5b.md): greedy 351,
+0 labels changed; Tree30 387, 13 changed). Change: uv env, A100-SXM4-40GB. Result (single run, 500 questions):
+
+| | uv env, A100 | Published | Questions with changed labels |
+| --- | ---: | ---: | ---: |
+| Greedy | 355 | 351 | 22 (+13 / −9) |
+| Tree30 | 380 | 386 | 28 (+11 / −17) |
+
+The old `.venv` used on 2026-12-17 recorded its packages in `outputs/a100-single-497267/packages.txt`: all 201
+match the uv env except `pip` and `wheel`. The GPU type differs from the 2026-12-17 run (H200 there, A100 here).
+Run: commit 53180dc (diff at `/nfs-stor/qirong.ho/ta/outputs/env-check-511134/full500/git.diff`) · data
+`datasets/eval/minimal_math500.jsonl` · seed 20250906 · env `methods/treerl/uv.lock` · job 511134 · raw outputs
+`/nfs-stor/qirong.ho/ta/outputs/env-check-511134/full500/tree/step_050/` · 2,503 s
+
+State: env runs the full evaluation; same-hardware comparison (H200) not done.
+
+### 2026-12-21: Settings file, wandb and bucket uploads; scripts renamed by model
+
+- `CUDA_HOME` and `HF_HOME`: fixed in dotfiles `env.sh` (commit d8d43cc, pushed): `HF_HOME` unset (the shared
+  account's `~/.bashrc` sets an unwritable one), `CUDA_HOME=/apps/local/nvidia/cuda-12.0` on ciai. Takes effect in
+  new shells.
+- Tested with stubs: without `.env`, `train-1.5b.sh` gives the original argv in all 4 arm/layout cases; with `.env`,
+  outputs go to `$OUTPUT_ROOT/treerl/seed45_tree` and the wandb flags are added. Sync: training that succeeds exits
+  0 after 3 syncs (2 periodic, 1 final); training that exits 3 still syncs and the script exits 3; no watcher is
+  left running. The Slurm script runs both scripts with `uv run --locked` and syncs after evaluation.
+- Real services: `uv run training/sync_outputs.sh` uploaded a test folder to `hf://buckets/timur-aisin/MCTS/_smoke/
+  sync-test`: the completed checkpoint and the log went up, the one without a marker did not, and followed after
+  its marker was written. A 3-step wandb run with the trainer's `wandb.init` arguments logged to
+  https://wandb.ai/timur-aisin-mbzuai/mcts-icml/runs/env-check-smoke-1.
+
+Problems:
+- **Problem:** `sync_outputs.sh` was created without the execute bit, so the watcher could not start.
+  - Tried: `chmod +x`. Outcome: worked.
+- **Problem:** stopping the watcher returned 143 from `wait`, which under `set -e` aborted the exit handler: no
+  final sync, and the script exited 143 instead of training's status.
+  - Tried: the handler saves the status, uses `set +e`, exits with the saved status; the watcher exits 0 on SIGTERM
+    after any upload in progress. Outcome: worked (tests above).
+- **Resolved:** 2026-12-21 (`CUDA_HOME`, unwritable `HF_HOME`): dotfiles `env.sh`.
+
+### 2026-12-21: Linters as uv tools, shellcheck findings fixed
+
+- ruff, shfmt (`shfmt-py`), shellcheck (`shellcheck-py`) and huggingface_hub 2.8.0 (`hf`) installed with
+  `uv tool install`; `ruff.toml` names the plain command. Root `.shellcheckrc` disables SC1091 (run-time `source`).
+- `training/slurm_seed.sbatch` renamed `training/tree-vs-chain-1.5b.sbatch` (user asked for a name that says which
+  model it trains). Quoted its variables, `cd "$ROOT" || exit 1`, and the skip check now uses `UPDATES` (default 50)
+  instead of a hard-coded update 50. With stubbed scripts the default run takes the same steps as the original;
+  `UPDATES=100` retrains both arms; a failed `cd` exits 1.
+- `qwen7b/setup_code.sh`: `cp -r` → `cp -R`; the 7B patch still applies. Ignore comments for two false alarms
+  (`--prompt_data path,weight` in `training/train.sh`, `SUB=eval` in `qwen7b/eval/eval.sh`).
+- `shellcheck` and `shfmt -l` report nothing on all shell scripts; `training/train.sh` and
+  `qwen7b/training/train.sh` still produce identical argv in all 16 cases.
+
+### 2026-12-21: Moved TreeRL into methods/treerl and built the uv environment
+
+Change: layout and environment only; no training or evaluation code changed apart from the restored
+`openrlhf/models` and formatting.
+
+- `uv lock` resolved 225 packages for both platforms. `uv sync --locked` on gpu-16 (A100-SXM4-40GB): all 198
+  packages of the `mcts` env at identical versions; additions are `ipython`, `matplotlib` and their dependencies.
+- Every `openrlhf` module imports, `train_reinforce_ray.py --help` runs, 8/8 unit tests in `inference/test_*.py`
+  pass (before and after formatting). The 7B patch applies (`patch --dry-run`).
+- The rewritten shell scripts produce byte-identical commands and environment variables to the originals, checked
+  with `python` replaced by an argument printer: 16 arm/layout/variant combinations of the two `train.sh`, 17 cases
+  of `eval_run.sh` and `eval.sh`, and `slurm_seed.sbatch` with stubbed scripts.
+- 20-question eval (`--limit 20`), seed 45 tree update 50, greedy + Tree30, uv env on one A100: greedy 14/20
+  (published 13/20, one question differs: `test/precalculus/1199.json`), Tree30 14/20 (published 16/20, two
+  differ). Published counts came from H200 runs.
+Run: commit 53180dc (diff at `/nfs-stor/qirong.ho/ta/outputs/env-check-511134/git.diff`) · env
+`methods/treerl/uv.lock` · job 511134 · raw outputs `/nfs-stor/qirong.ho/ta/outputs/env-check-511134/uv/`
+
+Problems:
+- **Problem:** `uv sync` failed building deepspeed: `CUDA_HOME does not exist` (its `setup.py` imports torch when
+  torch is in the build env).
+  - Tried: removed the torch build dependency.
+  - Outcome: worked; the build matches the `mcts` copy.
+- **Problem:** on GPU nodes `import deepspeed` fails with `CUDA_HOME does not exist`, in both the uv env and the
+  `mcts` env.
+  - Tried: `CUDA_HOME=/apps/local/nvidia/cuda-12.0`.
+  - Outcome: worked.
+- **Problem:** the restored `openrlhf/models` imported `transformers.deepspeed`, absent in transformers 4.51.1.
+  - Tried: import from `transformers.integrations.deepspeed`.
+  - Outcome: worked.
+- **Problem:** the `mcts` env cannot run `evaluate_checkpoint.py`: `entropy_chain_local_manager.py` imports
+  `IPython`, which `mcts` lacks. The 2026-12-17 reproduction used a local `.venv` that no longer exists, so no
+  same-hardware comparison between old and new env is possible.
+- **Problem:** the account's default `HF_HOME` (`/nfs-stor/qirong.ho/cache`) is not writable; runs used
+  `HF_HOME=/home/qirong.ho/ta/.cache/huggingface`.
+
+State: environment works for imports, tests and evaluation; training not yet run.

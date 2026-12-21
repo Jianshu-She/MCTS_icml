@@ -1,6 +1,6 @@
 # Reproducing the latency comparison
 
-For the project ID and IID6 settings from job 24183, see [local Slurm notes](../docs/slurm.local.md) in this workspace. Git excludes this personal configuration.
+For the project ID and IID6 settings from job 24183, see [local Slurm notes](../../../docs/slurm.local.md) in this workspace. Git excludes this personal configuration.
 
 Run from the repo root with the local Python 3.12 environment and vLLM 0.8.5.
 Set `PROJECT_ID` to an authorized Slurm project and `TREE_MODEL`, `DAPO_MODEL`,

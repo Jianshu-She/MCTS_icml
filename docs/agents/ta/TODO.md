@@ -28,14 +28,14 @@ This test is separate from the current batch-size sweep.
 
 ### 2026-12-17 — Paper reproduction gap 1. Too few training updates (later)
 
-The [1.5B training script](../../../training/train.sh#L18) defaults to 50 optimizer updates per arm.
+The [1.5B training script](../../../methods/treerl/training/train-1.5b.sh#L33) defaults to 50 optimizer updates per arm.
 The [paper](../../../49567_Is_Tree_RL_Losing_to_Sta.pdf) specifies 100 for the 1.5B TreeRL vs DAPO
 MATH500 pair (Section 3, p. 5, lines 230–238). The 200-update schedule applies only to the 7B
 TreePO MATH500 pair. The README reproduction covers half the paper's 1.5B update budget.
 
 ### 2026-12-17 — Paper reproduction gap 2. Different 1.5B training baseline (later)
 
-The [1.5B chain training script](../../../training/train.sh#L44-L46) uses REINFORCE with a
+The [1.5B chain training script](../../../methods/treerl/training/train-1.5b.sh#L126-L128) uses REINFORCE with a
 leave-one-out baseline (RLOO). The [paper](../../../49567_Is_Tree_RL_Losing_to_Sta.pdf)
 pairs TreeRL with DAPO on MATH500 (Section 3, p. 5, lines 230–235). The existing 1.5B
 chain results cannot establish how TreeRL compares with DAPO.

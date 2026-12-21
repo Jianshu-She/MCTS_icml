@@ -20,10 +20,35 @@ out of 500 and as a percentage. The external reference is the [README table](../
 TreeRL scored 1.2 percentage points below chain training with greedy decoding and
 2.0 points above it with Tree30. The [run record](../work/readme-1.5b.md) documents
 13 changed correctness labels in the TreeRL Tree30 run. The other three rows matched
-question by question. The [external results across 19 matched pairs](../../../../results/math500/table.txt)
+question by question. The [external results across 19 matched pairs](../../../../methods/treerl/results/math500/table.txt)
 give context for this selected checkpoint.
 
-## Six-response accuracy and latency
+### Same checkpoints on A100-SXM4-40GB
+
+The table above ran on H200s. On A100s the same checkpoints give different per-question labels; the uv env and the
+original `mcts` conda env give identical outputs (all 500 greedy responses match). Single run each; details in the
+[layout-uv record](../work/layout-uv.md).
+
+| Training | Decoding | A100 (uv = `mcts`) | External reference | Labels changed vs reference |
+| --- | --- | ---: | ---: | ---: |
+| TreeRL | Greedy | 355 (71.0%) | 351 (70.2%) | 22 |
+| TreeRL | Tree30 | 380 (76.0%) | 386 (77.2%) | 28 |
+| Chain | Greedy | 359 (71.8%) | 357 (71.4%) | 22 |
+| Chain | Tree30 | 375 (75.0%) | 377 (75.4%) | 30 |
+
+Tree minus chain on A100: greedy −4, Tree30 +5 (reference: −6, +9).
+
+## Where results are stored
+
+- **Raw evaluation outputs** (`predictions.jsonl`, `summary.json`, `run.log`, `git.diff`): under the cluster's
+  `$OUTPUT_ROOT` (`.env`; on this cluster `/nfs-stor/qirong.ho/ta/outputs/`), one folder per run. Not in git.
+- **wandb** (`timur-aisin-mbzuai/mcts-icml`): training curves, one run per training run; evaluation results as
+  artifacts. A100 env check: run `pgzfndnc`, artifact `math500-env-check-seed45-step50` (all four runs above).
+  Download: `wandb artifact get timur-aisin-mbzuai/mcts-icml/math500-env-check-seed45-step50:latest`.
+- **Checkpoints**: HF bucket `hf://buckets/timur-aisin/MCTS` under `treerl/<run>/` (`training/sync_outputs.sh`);
+  the released 1.5B checkpoints are listed in the [README](../../../../README.md).
+- **In git**: summaries only, in `methods/treerl/results/` (published per-question labels) and these docs.
+
 
 The authors report external 7B MATH500 results in the conference response.
 See [Table A](conference-response.md#table-a) for latency and token counts and
@@ -47,7 +72,7 @@ both the checkpoint and decoding procedure, so these gaps cannot isolate either 
 
 The 7B TreeRL model is Qwen2.5-7B-Instruct, seed 45. The provisional baseline is
 `DAPO-MATH-step200-cbs-sweep-512-64`. The paper's 7B MATH500 comparison uses TreePO.
-See the [protocol](../../../../inference/LATENCY.md#7b-proxy-comparison-for-the-latency-study)
+See the [protocol](../../../../methods/treerl/inference/LATENCY.md#7b-proxy-comparison-for-the-latency-study)
 for checkpoint sources and differences from the paper.
 
 ## Exploratory 7B grading check
@@ -64,7 +89,7 @@ Run from the repository root with the local job outputs present. Each directory
 contains the checkpoint configuration and per-question JSONL.
 
 ```bash
-.venv/bin/python inference/latency_report.py --combined --bootstrap \
+.venv/bin/python methods/treerl/inference/latency_report.py --combined --bootstrap \
   outputs/iid6-24183 outputs/tree6-1.5b-24282 \
   outputs/iid6-dapo-7b-24297 outputs/tree6-7b-24296
 ```
