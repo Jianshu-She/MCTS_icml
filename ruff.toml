@@ -6,6 +6,11 @@ target-version = "py312"
 extend-exclude = [
   "methods/treerl/openrlhf",
   "methods/treerl/training/train_reinforce_ray.py",
+  "methods/treepo/verl",
+  "methods/treepo/recipe",
+  "methods/treegrpo/verl",
+  "methods/treegrpo/search_r1",
+  "methods/treegrpo/scripts",
 ]
 
 [lint]

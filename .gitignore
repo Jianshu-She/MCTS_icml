@@ -1,9 +1,11 @@
 __pycache__/
 *.pyc
 outputs/
-# Checkpoint folders; the openrlhf package's own models/ code is not one.
+# Track model implementations inside the vendored frameworks.
 models/
 !methods/treerl/openrlhf/models/
+!methods/treepo/verl/models/
+!methods/treegrpo/verl/models/
 *.safetensors
 wandb/
 .venv/
