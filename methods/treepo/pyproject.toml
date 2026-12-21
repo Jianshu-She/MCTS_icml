@@ -1,0 +1,42 @@
+[project]
+name = "treepo"
+version = "0.1.0"
+description = "TreePO and DAPO with the TreePO fork of verl"
+requires-python = "==3.12.*"
+dependencies = [
+  "mcts-common",
+
+  # GPU stack for TreePO's vLLM V0 sampler.
+  "torch==2.6.0",
+  "vllm==0.8.5; sys_platform == 'linux'",
+  "flash-attn; sys_platform == 'linux' and platform_machine == 'x86_64' and implementation_name == 'cpython'",
+  "transformers==4.51.3",
+  "accelerate",
+  "peft",
+  "tensordict==0.6.2",
+  "torchdata==0.11.0",
+
+  # Distributed training and configuration.
+  "ray[default]==2.47.1",
+  "hydra-core==1.3.2",
+  "codetiming",
+  "wandb",
+  "setuptools<81",  # verl imports pkg_resources.
+
+  # Parquet prompts and the upstream math verifier.
+  "datasets==5.0.1",
+  "numpy==2.2.6",
+  "pandas<3",
+  "pyarrow>=19",
+  "math-verify==0.9.0",
+  "pylatexenc",
+  "word2number",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+mcts-common = { path = "../../common", editable = true }
+# Prebuilt for CPython 3.12, CUDA 12, torch 2.6 and the PyTorch wheel's C++ ABI.
+flash-attn = { url = "https://github.com/Dao-AILab/flash-attention/releases/download/v2.7.4.post1/flash_attn-2.7.4.post1+cu12torch2.6cxx11abiFALSE-cp312-cp312-linux_x86_64.whl" }

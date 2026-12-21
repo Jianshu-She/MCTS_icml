@@ -1,0 +1,46 @@
+[project]
+name = "treegrpo"
+version = "0.1.0"
+description = "Tree-GRPO multi-hop QA training and evaluation with Search-R1 and verl."
+requires-python = "==3.12.*"
+dependencies = [
+  "mcts-common",
+
+  # Upstream GPU stack. The FlashAttention wheel matches PyTorch's CUDA 12 ABI.
+  "torch==2.6.0",
+  "vllm==0.8.5.post1; sys_platform == 'linux'",
+  "flash-attn==2.7.4.post1; sys_platform == 'linux' and platform_machine == 'x86_64' and implementation_name == 'cpython'",
+  "transformers==4.51.3",
+  "accelerate",
+  "einops",
+
+  # Distributed trainer and configuration
+  "ray[default]==2.47.1",
+  "tensordict==0.6.2",
+  "hydra-core>=1.3,<1.4",
+  "codetiming",
+  "wandb",
+
+  # Data preparation and the HTTP retrieval client
+  "datasets>=3,<4",
+  "numpy<2.3",
+  "pandas<3",
+  "pyarrow",
+  "requests",
+]
+
+[project.optional-dependencies]
+# Only for hosting the local E5 Wikipedia retrieval server.
+retriever = [
+  "faiss-gpu-cu12; sys_platform == 'linux' and platform_machine == 'x86_64'",
+  "fastapi",
+  "uvicorn",
+]
+
+[tool.uv]
+# The method directory supplies its own verl and search_r1 packages.
+package = false
+
+[tool.uv.sources]
+mcts-common = { path = "../../common", editable = true }
+flash-attn = { url = "https://github.com/Dao-AILab/flash-attention/releases/download/v2.7.4.post1/flash_attn-2.7.4.post1+cu12torch2.6cxx11abiFALSE-cp312-cp312-linux_x86_64.whl" }
