@@ -23,7 +23,7 @@ their own copy of an RL framework (verl), so they cannot share one Python enviro
 - `methods/treerl/pyproject.toml` + `uv.lock`: Python 3.12, direct dependencies pinned to the `mcts` conda env,
   `vllm` Linux-only, `package = false`. No `environments` limit: the lock covers every platform; it installs on
   Linux x86_64 and Apple-silicon macOS (torch or vllm have no builds for Intel Mac or Linux ARM).
-- `methods/treerl/UPSTREAM.md`: source commit and local changes.
+- The [TreeRL section](../knowledge/evaluation.md#treerl) records the closest known revision and local changes.
 - `common/` (`mcts-common`): package skeleton for shared code, installed into the TreeRL env as an editable path
   dependency. Empty for now.
 - `openrlhf/models/` restored from TreeRL `63ea99e`, with the `HfDeepSpeedConfig` import fixed for transformers
@@ -72,6 +72,12 @@ their own copy of an RL framework (verl), so they cannot share one Python enviro
 Run a training pilot of three updates per arm on at least four GPUs (`LAYOUT=4gpu`) to measure time per update.
 
 ## History
+
+### 2026-12-21 — Integrated sources into the evaluation guide
+
+At the user's request, folded imported revisions, local changes and attribution into the existing
+[methods and evaluation guide](../knowledge/evaluation.md). The imported TreePO copyright notice
+and licenses remain with their source trees.
 
 ### 2026-12-21 — Merged the uv layout into ta-dev
 

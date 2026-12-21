@@ -29,20 +29,41 @@ MATH-test problems, then re-tested on the 1,704 remaining MATH-test problems. Th
 
 The released results above use TreeRL. Each method has its own framework source, launchers,
 `pyproject.toml` and `uv.lock`. Use its directory as the working directory for experiments.
+See [methods and evaluation](docs/agents/ta/knowledge/evaluation.md) for source revisions and local changes.
 
 | Method | Training options | Evaluation |
 | --- | --- | --- |
 | [TreeRL](methods/treerl/) | EPTree or independent chains with OpenRLHF | Greedy, Tree30 and latency procedures |
+| [TreePO](methods/treepo/README.md) | Qwen2.5-7B with TreePO or DAPO | Math, greedy and independent or segment-tree sampling at 6 or 16 paths |
+| [Tree-GRPO](methods/treegrpo/README.md) | Qwen2.5-3B with agent trees or chain GRPO | Greedy multi-hop QA with a retrieval service |
 
-[`common/`](common/) holds code shared by the methods and is installed editable in each environment.
+The two new methods each ship a different version of `verl`. Their upstream recipes use their own
+Parquet data and graders. [`common/`](common/) is installed editable in each environment.
+See the method guides for data preparation and the differences from the [paper](49567_Is_Tree_RL_Losing_to_Sta.pdf).
+In particular, the released Tree-GRPO recipe selects six paths. The paper specifies 16 and a DAPO control.
 
 ## Install
 
 Install [uv](https://docs.astral.sh/uv/). From the repository root, choose the method you need.
+TreePO and Tree-GRPO target Linux x86-64 with NVIDIA GPUs. Both pin CPython 3.12.16 and use a
+prebuilt FlashAttention wheel for PyTorch 2.6 and CUDA 12. The lockfiles were tested with uv 0.13.16.
 
 ```bash
 (cd methods/treerl && uv sync --locked)
+(cd methods/treepo && uv sync --locked)
+(cd methods/treegrpo && uv sync --locked)
 ```
+
+Check either new environment offline without a GPU, model weights or training data.
+
+```bash
+scripts/check-verl-env.sh treepo
+scripts/check-verl-env.sh treegrpo
+```
+
+After syncing, use `uv run --no-sync` for the two new methods. Re-run `uv sync --locked` after lockfile changes.
+The official FlashAttention wheel's filename includes a CUDA build suffix that its package metadata omits.
+uv can try to reinstall it on every launch. The offline check verifies the wheel URL and version separately.
 
 For TreeRL on GPU nodes, set `CUDA_HOME` before importing DeepSpeed, for example with
 `module load nvidia/cuda/12.0`.
@@ -51,6 +72,8 @@ Machine-specific settings go in `.env` at the repository root (git-ignored; copy
 where outputs go (`OUTPUT_ROOT`), wandb logging (`WANDB_PROJECT`, `WANDB_ENTITY`, after `wandb login`) and mirroring
 runs to a Hugging Face bucket (`HF_BUCKET`, after `uv tool install huggingface_hub` and `hf auth login`). Without it,
 outputs stay in `methods/<method>/outputs` and nothing is uploaded.
+The TreePO and Tree-GRPO launchers support `DRY_RUN=1` to print commands without starting jobs or syncing.
+When `HF_BUCKET` is set they mirror the run directory after successful stages.
 
 ## Train TreeRL
 
@@ -81,5 +104,6 @@ uv run qwen7b/analysis/convince.py --root qwen7b/outputs/lr5 --pair seed42_tree@
 uv run qwen7b/analysis/plot_mismatch.py
 ```
 
-[`methods/treerl/qwen7b/README.md`](methods/treerl/qwen7b/README.md) lists the 7B files and variants. Apache License 2.0, inherited from TreeRL and OpenRLHF (`LICENSE`,
-`NOTICE`).
+[`methods/treerl/qwen7b/README.md`](methods/treerl/qwen7b/README.md) lists the 7B files and variants.
+
+See the [Apache 2.0 license](LICENSE) and [dataset sources](docs/agents/ta/knowledge/evaluation.md#datasets).

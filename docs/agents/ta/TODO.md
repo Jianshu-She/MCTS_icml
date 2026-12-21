@@ -8,6 +8,14 @@ Move a problem to the relevant feature's Next steps when a fix is planned.
 root environment, evaluator and reference paths. The [H200 comparison](work/layout-uv.md)
 used the evaluator directly with `uv run --project methods/treerl --locked` from the repository root.
 
+### 2026-12-21 — Match the paper's TreePO and Tree-GRPO protocols (later)
+
+The [native integrations](work/methods.md) have CPU checks only. Before reporting comparisons,
+reconcile TreePO's exact-answer vote with the paper's symbolic grouping and verify the training splits.
+Tree-GRPO's released tree selects six paths, its GRPO control uses four, and validation is greedy.
+Establish the 16-path tree settings, matched DAPO control, IID16 and Tree16 evaluation and seed
+handling. Check completed updates against the logs because its final checkpoint label can be one ahead.
+
 ### 2026-12-17 — Future work on tree training and inference (later)
 
 1. Retrain the baseline and tree models using the paper's training methods and update counts.

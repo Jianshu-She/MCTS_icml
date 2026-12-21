@@ -1,6 +1,0 @@
-The methods/treerl/openrlhf/ package and methods/treerl/training/train_reinforce_ray.py are derived from TreeRL (https://github.com/THUDM/TreeRL),
-which is based on OpenRLHF (https://github.com/OpenRLHF/OpenRLHF). Both are released under the Apache License 2.0
-(see LICENSE). Local changes: a --stop_after_updates option, length-cap statistics for tree rollouts, and the
-evaluation code in methods/treerl/inference/.
-datasets/train/minimal_1600.jsonl is a fixed 1,600-problem subset of the TreeRL training pool;
-datasets/eval/minimal_math500.jsonl is MATH500; datasets/eval/confirmation_olympiad473.jsonl is a 473-problem subset of OlympiadBench.
