@@ -10,6 +10,7 @@ Re-read this file before editing and update only your own rows.
 | Feature | Status | Next step |
 | --- | --- | --- |
 | [A100 profiling](work/a100.md) | in progress | Check batch sweep 24348 |
+| [TreeRL 1.5B on A100](work/treerl-a100.md) | planned | Reproduce H200 job 25210 on four A100s for 100 updates |
 | [Per-method layout with uv](work/layout-uv.md) | in progress | [Launch three TreeRL updates on 4 × A100 40 GB](work/layout-uv.md#next-steps) |
 
 ## Read before
@@ -21,4 +22,5 @@ Re-read this file before editing and update only your own rows.
 - For W&B, follow the [group, run name and saved workspace rules](knowledge/results.md#wb-checkpoint-logging).
 - For the seed 45 reproduction, read the [completed run record](work/readme-1.5b.md).
 - For latency comparisons, read the [conference response and Tables A–B](knowledge/conference-response.md), [backlog](TODO.md) and [local protocol](../../../methods/treerl/inference/LATENCY.md).
-- For Slurm submissions, consult `docs/slurm.local.md` locally. Keep personal account details out of shared notes.
+- Get explicit user approval for the specific job before submitting it, including debug jobs.
+  For Slurm submissions, consult `docs/slurm.local.md` locally. Keep personal account details out of shared notes.

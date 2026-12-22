@@ -65,8 +65,8 @@ hyphens. Keep the seed, GPU count, Slurm job ID, dataset and decoder in run meta
 
 | Group | Saved workspace |
 | --- | --- |
-| `Qwen2.5-Math-1.5B-Instruct-TreeRL-H200-NVL` | [TreeRL checkpoints](https://wandb.ai/timur-aisin-mbzuai/mcts-icml?nw=w5k8pyfgcjm) |
-| `Qwen2.5-Math-1.5B-Instruct-DAPO-H200-NVL` | [DAPO checkpoints](https://wandb.ai/timur-aisin-mbzuai/mcts-icml?nw=kmsbsbayr83) |
+| `Qwen2.5-Math-1.5B-Instruct-TreeRL-H200-NVL` | [TreeRL-H200](https://wandb.ai/timur-aisin-mbzuai/mcts-icml?nw=w5k8pyfgcjm) |
+| `Qwen2.5-Math-1.5B-Instruct-DAPO-H200-NVL` | [DAPO-H200](https://wandb.ai/timur-aisin-mbzuai/mcts-icml?nw=kmsbsbayr83) |
 
 The training method follows the weights. For example, IID16 sampling on TreeRL
 weights belongs in the TreeRL group. The chain baseline uses `RLOO`.
@@ -90,7 +90,8 @@ tables and artifacts. Log final full-dataset accuracy as a scalar fraction from
 
 ### Saved workspace per group
 
-**Do not create summary runs.** Save one workspace view named after each group.
+**Do not create summary runs.** Save one view per group with a short display
+name such as `TreeRL-H200` or `DAPO-H200`. Keep the full group name in the filter.
 Filter by the exact group and `job_type=inference` so future checkpoints appear
 automatically. Sort by `checkpoint_step` ascending. Pin the step, accuracy columns
 and training seed. Plot each decoder's accuracy against `checkpoint_step` using

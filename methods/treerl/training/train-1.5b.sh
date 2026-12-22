@@ -7,10 +7,11 @@
 #   LAYOUT      6gpu (2 actor ranks, 2 reference ranks, 2 vLLM engines; default)
 #               4gpu (2 actor ranks, 1 reference rank, 1 vLLM engine)
 #   UPDATES     optimizer updates before stopping (default 50); a checkpoint is saved every 10 updates
+#   SAVE_OPTIMIZER=1   also save local DeepSpeed state at checkpoints and at the last update
 #   SAVE_BRANCH_TRACES=1   record root token scores and branch outcomes for offline calibration
 # Also read from <repo>/.env (see .env.example); variables already set win:
 #   OUTPUT_ROOT    outputs go to $OUTPUT_ROOT/treerl/seed<seed>_<arm> (default: outputs/ in this folder)
-#   WANDB_PROJECT  log training curves to wandb (off when unset); WANDB_ENTITY, WANDB_GROUP (default 1.5b-seed<seed>)
+#   WANDB_PROJECT  log training curves to wandb (off when unset); WANDB_ENTITY, WANDB_GROUP (default model-method-GPU)
 #   HF_BUCKET      mirror the output folder to $HF_BUCKET/treerl/<run> during and after training (off when unset)
 # The two arms share every setting except how rollouts are generated and credited:
 #   tree  : EPTree M=6 N=2 L=1 T=2, 30 responses per prompt, state-value credit (480 samples per update)
@@ -144,6 +145,9 @@ ARGS=(
   --seed "$SEED"
 )
 
+if [ "${SAVE_OPTIMIZER:-0}" = 1 ]; then
+  ARGS+=(--save_ckpt)
+fi
 if [ "${SAVE_BRANCH_TRACES:-0}" = 1 ] && [ "$METHOD" = tree ]; then
   ARGS+=(--branch_trace_dir "$OUT/calibration")
 fi
@@ -155,10 +159,12 @@ if [ -n "${WANDB_PROJECT:-}" ]; then
   WANDB=(
     --use_wandb true
     --wandb_project "$WANDB_PROJECT"
-    --wandb_group "${WANDB_GROUP:-1.5b-seed$SEED}"
-    --wandb_run_name "$RUN_NAME"
+    --wandb_run_name "training-${RUN_NAME#training-}"
     --wandb_id "$RUN_NAME-$(printf %s "$OUT" | cksum | cut -d' ' -f1)"
   )
+  if [ -n "${WANDB_GROUP:-${WANDB_RUN_GROUP:-}}" ]; then
+    WANDB+=(--wandb_group "${WANDB_GROUP:-$WANDB_RUN_GROUP}")
+  fi
   if [ -n "${WANDB_ENTITY:-}" ]; then
     WANDB+=(--wandb_org "$WANDB_ENTITY")
   fi

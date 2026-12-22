@@ -140,10 +140,16 @@ class ReinforceTrainer(ABC):
             # wandb.login(key=strategy.args.use_wandb)
             if not wandb.api.api_key:
                 wandb.login(key=strategy.args.use_wandb)
+            if not strategy.args.wandb_group:
+                model_name = os.path.basename(os.path.normpath(strategy.args.pretrain))
+                method = "TreeRL" if use_mcts else "RLOO"
+                gpu = torch.cuda.get_device_name().removeprefix("NVIDIA ").replace(" ", "-")
+                strategy.args.wandb_group = f"{model_name}-{method}-{gpu}"
             wandb.init(
                 entity=strategy.args.wandb_org,
                 project=strategy.args.wandb_project,
                 group=strategy.args.wandb_group,
+                job_type="training",
                 name=strategy.args.wandb_run_name,
                 config=strategy.args.__dict__,
                 # reinit=True,
@@ -153,6 +159,8 @@ class ReinforceTrainer(ABC):
 
             wandb.define_metric("train/global_step")
             wandb.define_metric("train/*", step_metric="train/global_step", step_sync=True)
+            wandb.define_metric("micro/step")
+            wandb.define_metric("micro/*", step_metric="micro/step")
             wandb.define_metric("eval/epoch")
             wandb.define_metric("eval/*", step_metric="eval/epoch", step_sync=True)
             # self.sample_table = pd.DataFrame(columns=["prompt", "response"])
@@ -277,7 +285,6 @@ class ReinforceTrainer(ABC):
             collate_fn=self.replay_buffer.collate_fn,
         )
         device = torch.cuda.current_device()
-        micro_steps = len(dataloader)
         
         status_list = []
         status_mean = {}
@@ -298,7 +305,7 @@ class ReinforceTrainer(ABC):
                 status["kl"] /= status["response_length"]
 
                 status_list.append(status)
-                self.save_logs_only(status, step=int(global_step * micro_steps + i))
+                self.save_logs_only(status, step=self.actor.model.micro_steps)
 
                 short_status = {
                     "pg": status["policy_loss"],
@@ -447,7 +454,7 @@ class ReinforceTrainer(ABC):
         # wandb
         if self._wandb is not None and self.strategy.is_rank_0():
             logs = {
-                "train/%s" % k: v
+                "micro/%s" % k: v
                 for k, v in {
                     **logs_dict,
                     "step": step,
@@ -466,6 +473,8 @@ class ReinforceTrainer(ABC):
                     for k, v in {
                         **logs_dict,
                         "global_step": global_step,
+                        "optimizer_step": self.actor.model.global_steps,
+                        "learning_rate": self.actor.model.get_lr()[0],
                     }.items()
                 }
                 self._wandb.log(logs)
@@ -476,13 +485,24 @@ class ReinforceTrainer(ABC):
             pass
         # save ckpt
         # TODO: save best model on dev, use loss/perplexity/others on whole dev dataset as metric
-        if global_step % args.save_steps == 0:
+        scheduled = global_step % args.save_steps == 0
+        final_update = global_step == args.stop_after_updates
+        if scheduled or (args.save_ckpt and final_update):
             tag = f"global_step{global_step}"
-            # self.strategy.save_ckpt(
-            #     self.actor.model, os.path.join(args.ckpt_path, "_actor"), tag, args.max_ckpt_num, args.max_ckpt_mem
-            # )
             checkpoint_dir = os.path.join(args.ckpt_path, f"_actor_{tag}")
             self.strategy.save_model(self.actor.model, self.tokenizer, checkpoint_dir)
+            if args.save_ckpt:
+                # All ZeRO ranks must save their optimizer shards before rank 0
+                # marks this pair of checkpoints complete.
+                self.strategy.save_ckpt(
+                    self.actor.model,
+                    os.path.join(args.ckpt_path, f"_actor_ckpt_{tag}"),
+                    tag,
+                    max_num=args.max_ckpt_num,
+                    max_mem=args.max_ckpt_mem,
+                    client_state={"optimizer_update": global_step},
+                )
+                torch.distributed.barrier()
             # A watcher must never load a partially written checkpoint. This
             # marker is emitted only after save_model returns and has no effect
             # on optimization.
@@ -491,13 +511,3 @@ class ReinforceTrainer(ABC):
                 with open(os.path.join(checkpoint_dir, "checkpoint_complete.json"), "w") as stream:
                     json.dump({"status": "complete", "global_step": global_step}, stream)
                     stream.write("\n")
-
-        if self.strategy.args.save_ckpt:
-            os.makedirs(os.path.join(args.ckpt_path, f"_actor_ckpt_{tag}"), exist_ok=True)
-            self.strategy.save_ckpt(
-                self.actor.model, 
-                os.path.join(args.ckpt_path, f"_actor_ckpt_{tag}"), 
-                tag, 
-                max_num=args.max_ckpt_num, 
-                max_mem=args.max_ckpt_mem
-            )

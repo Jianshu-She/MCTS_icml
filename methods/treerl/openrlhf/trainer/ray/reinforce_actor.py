@@ -376,7 +376,12 @@ class ActorModelRayActor(BasePPORole):
             b_mean = args.b_mean,
         )
 
-        trainer.fit(self.prompts_dataloader, self.pretrain_dataloader, args)
+        try:
+            trainer.fit(self.prompts_dataloader, self.pretrain_dataloader, args)
+        except Exception:
+            if trainer._wandb is not None:
+                trainer._wandb.finish(exit_code=1)
+            raise
 
     def save_model(self):
         args = self.strategy.args
@@ -387,3 +392,6 @@ class ActorModelRayActor(BasePPORole):
             self.tokenizer,
             args.save_path,
         )
+        if args.use_wandb and self.strategy.is_rank_0():
+            import wandb
+            wandb.finish()

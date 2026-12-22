@@ -2,6 +2,11 @@
 
 Move a problem to the relevant feature's Next steps when a fix is planned.
 
+### 2026-12-22 — Revisit the 7B setup patch when needed (later)
+
+The 1.5B training changes leave three hunks of `methods/treerl/qwen7b/patches/treerl_7b.patch`
+unable to apply to the shared trainer. The 1.5B launcher does not use that patch.
+
 ### 2026-12-21 — Update the 1.5B reproduction launcher for the new layout
 
 [`readme-1.5b.sbatch`](../../../methods/treerl/inference/readme-1.5b.sbatch) still expects the old
