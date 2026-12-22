@@ -3253,6 +3253,10 @@ class RemoteExperienceMaker(NaiveExperienceMaker):
                 {key: value for key, value in args.items() if key != "allowed_token_ids"},
                 f"allowed_tokens={len(args['allowed_token_ids'])}",
             )
+            if getattr(self.strategy.args, "branch_trace_dir", None):
+                args["branch_trace_dir"] = self.strategy.args.branch_trace_dir
+                args["actor_rank"] = rank
+                args["policy_step"] = self.actor.model.global_steps
             system_prompt = kwargs.get("system_prompt", None)
             if self.strategy.args.training_type == "general":
                 paths, raw_avg_reward = parallel_entropy_guided_tree(item, llm, args, self.tokenize_fn, decode_fn,system_prompt=system_prompt)  

@@ -2,6 +2,8 @@ import time
 import math
 from typing import List, Dict, Any, Callable
 import json
+import hashlib
+from pathlib import Path
 try:
     from openrlhf.trainer.ppo_utils.tree_node import TreeNode, build_into_tree_format
     from openrlhf.trainer.ppo_utils.parallel_mcts import gather_paths
@@ -430,6 +432,37 @@ class EntropyGuidedChainLocalManager:
 
         print('eval_time_use: ',
               paths['eval_time_use'], '\ttime_use: ', paths['time_use'])
+
+        if args.get("branch_trace_dir"):
+            # Use the pre-update policy step. Each actor writes its own file.
+            directory = Path(args["branch_trace_dir"])
+            directory.mkdir(parents=True, exist_ok=True)
+            record = {
+                "prompt_id": hashlib.sha256(problem_str.encode()).hexdigest(),
+                "policy_step": args["policy_step"],
+                "temperature": args["temperature"],
+                "top_p": args["top_p"],
+                "cap": max_length,
+                "trees": [
+                    {
+                        "root_logprobs": tree[0].log_prob_list,
+                        "root_mask": tree[0].mask,
+                        "nodes": [
+                            {
+                                "parent": node.parent_node_idx,
+                                "split": node.parent_node_split_idx,
+                                "length": len(node.token_id_list),
+                                "reward": node.binary_score,
+                                "finish": node.finish_reason,
+                            }
+                            for node in tree
+                        ],
+                    }
+                    for tree in self.tree_lists
+                ],
+            }
+            with (directory / f"rank-{args['actor_rank']}.jsonl").open("a") as stream:
+                stream.write(json.dumps(record) + "\n")
 
         # serialize the tree structure
         paths['tree_structures'] = [

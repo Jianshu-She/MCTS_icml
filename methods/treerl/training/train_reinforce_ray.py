@@ -318,6 +318,7 @@ if __name__ == "__main__":
     parser.add_argument("--task_type", type=str, default="130b_reinforce")
     parser.add_argument("--max_min_reward_samples", action="store_true", default=False)
     parser.add_argument("--save_ckpt", action="store_true", default=False)
+    parser.add_argument("--branch_trace_dir", type=str, default=None)
     parser.add_argument("--ema_beta", type=float, default=0.992)
     parser.add_argument("--process_supervision", action="store_true", default=False)
     parser.add_argument("--activation_offload", action="store_true", default=False)
