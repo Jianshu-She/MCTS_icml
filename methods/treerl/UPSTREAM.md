@@ -18,6 +18,13 @@
   `trainer/ppo_utils/{entropy_chain_local_manager,evaluation,experience_maker,parallel_mcts,tree_node}.py`,
   `trainer/ray/{reinforce_actor,vllm_engine}.py`, `trainer/reinforce_trainer.py`,
   `utils/{deepspeed,distributed_util,utils}.py`, and `training/train_reinforce_ray.py`.
+- With `SAVE_BRANCH_TRACES=1`, the 1.5B tree launcher passes `--branch_trace_dir` to the trainer.
+  Each actor appends one record per prompt to `<run>/calibration/rank-<rank>.jsonl`.
+  `policy_step` counts optimizer updates completed before sampling. For example, step 49
+  produced the rollouts used for update 50. Each root stores the sampled token's natural
+  log probability at every position and a mask where true excludes a split. Each node
+  records its parent, zero-based split, continuation length, binary reward and finish reason.
+  Check for repeated steps if resuming in the same output directory.
 - `inference/`, `training/train-1.5b.sh`, `training/ray_entry.py`, `training/sync_outputs.sh`,
   `training/tree-vs-chain-1.5b.sbatch` (formerly `slurm_seed.sbatch`), `qwen7b/` and `configs/` are this repository's own. TreeRL's release has a single launch
   script, `scripts/treerl-qw14b.sh` (`ray job submit` for its 14B setup).

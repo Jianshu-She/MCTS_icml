@@ -7,6 +7,7 @@
 #   LAYOUT      6gpu (2 actor ranks, 2 reference ranks, 2 vLLM engines; default)
 #               4gpu (2 actor ranks, 1 reference rank, 1 vLLM engine)
 #   UPDATES     optimizer updates before stopping (default 50); a checkpoint is saved every 10 updates
+#   SAVE_BRANCH_TRACES=1   record root token scores and branch outcomes for offline calibration
 # Also read from <repo>/.env (see .env.example); variables already set win:
 #   OUTPUT_ROOT    outputs go to $OUTPUT_ROOT/treerl/seed<seed>_<arm> (default: outputs/ in this folder)
 #   WANDB_PROJECT  log training curves to wandb (off when unset); WANDB_ENTITY, WANDB_GROUP (default 1.5b-seed<seed>)
@@ -142,6 +143,10 @@ ARGS=(
   --stop_after_updates "$UPDATES"
   --seed "$SEED"
 )
+
+if [ "${SAVE_BRANCH_TRACES:-0}" = 1 ] && [ "$METHOD" = tree ]; then
+  ARGS+=(--branch_trace_dir "$OUT/calibration")
+fi
 
 # wandb: one run per output folder; the fixed id lets a restarted job keep logging to the same run.
 WANDB=()
