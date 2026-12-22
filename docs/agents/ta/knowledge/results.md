@@ -55,8 +55,53 @@ original `mcts` conda env give identical outputs (all 500 greedy responses match
 
 Tree minus chain on A100: greedy −4, Tree30 +5 (reference: −6, +9).
 
+## W&B checkpoint logging
+
+In [mcts-icml](https://wandb.ai/timur-aisin-mbzuai/mcts-icml), use one group
+per **base model, training method and GPU model**. Set
+`group=<base-model>-<training-method>-<GPU-model>`. Use the model name without
+the organization or local path. Drop the GPU vendor and replace spaces with
+hyphens. Keep the seed, GPU count, Slurm job ID, dataset and decoder in run metadata.
+
+| Group | Saved workspace |
+| --- | --- |
+| `Qwen2.5-Math-1.5B-Instruct-TreeRL-H200-NVL` | [TreeRL checkpoints](https://wandb.ai/timur-aisin-mbzuai/mcts-icml?nw=w5k8pyfgcjm) |
+| `Qwen2.5-Math-1.5B-Instruct-DAPO-H200-NVL` | [DAPO checkpoints](https://wandb.ai/timur-aisin-mbzuai/mcts-icml?nw=kmsbsbayr83) |
+
+The training method follows the weights. For example, IID16 sampling on TreeRL
+weights belongs in the TreeRL group. The chain baseline uses `RLOO`.
+
+### Runs within a group
+
+Keep training and inference in separate runs. Prefix the display name with the
+job type and a hyphen. Keep each run ID stable across renames and resumes.
+
+| `job_type` | Display name | Example |
+| --- | --- | --- |
+| `training` | `training-<run>` | [training-seed45_tree](https://wandb.ai/timur-aisin-mbzuai/mcts-icml/runs/seed45_tree-3839171120) |
+| `inference` | `inference-<run>-<dataset>-step-<NNN>` | [inference-seed45_tree-MATH500-step-020](https://wandb.ai/timur-aisin-mbzuai/mcts-icml/runs/eval-treerl-25210-25330-20) |
+
+Use one inference run per checkpoint and dataset. Record the training run ID,
+weight checksum, decoding settings and numeric optimizer update (`checkpoint_step`).
+Add new decoders to the same inference run. Preserve its history, per-question
+tables and artifacts. Log final full-dataset accuracy as a scalar fraction from
+0 to 1 for each decoder. MATH500 uses `math500/greedy_accuracy`,
+`math500/tree30_accuracy` and `math500/iid16_accuracy` (bootstrap maj@16).
+
+### Saved workspace per group
+
+**Do not create summary runs.** Save one workspace view named after each group.
+Filter by the exact group and `job_type=inference` so future checkpoints appear
+automatically. Sort by `checkpoint_step` ascending. Pin the step, accuracy columns
+and training seed. Plot each decoder's accuracy against `checkpoint_step` using
+the final scalars from the inference runs. Keep a bar chart for comparing
+decoders at each checkpoint.
+
 ## Where results are stored
 
+- **W&B** — See [W&B checkpoint logging](#wb-checkpoint-logging) for training
+  and inference. The earlier environment checks that combine multiple training
+  methods remain in `inference-MATH500`.
 - **Raw evaluation outputs** (`predictions.jsonl`, `summary.json`, `run.log`, `git.diff`): under the cluster's
   `$OUTPUT_ROOT` (`.env`; on this cluster `/nfs-stor/qirong.ho/ta/outputs/`), one folder per run. Not in git.
 - **wandb** (`timur-aisin-mbzuai/mcts-icml`): training curves, one run per training run; evaluation results as

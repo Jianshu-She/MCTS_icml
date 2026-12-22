@@ -18,6 +18,7 @@ Re-read this file before editing and update only your own rows.
   such as `fix: handle empty batches` or `docs(inference): clarify profiling steps`.
 - For checkpoint comparisons, see [1.5B and 7B results](knowledge/results.md); it also lists [where results are stored](knowledge/results.md#where-results-are-stored).
 - For evaluation or grading, read [evaluation procedures](knowledge/evaluation.md).
+- For W&B, follow the [group, run name and saved workspace rules](knowledge/results.md#wb-checkpoint-logging).
 - For the seed 45 reproduction, read the [completed run record](work/readme-1.5b.md).
 - For latency comparisons, read the [conference response and Tables A–B](knowledge/conference-response.md), [backlog](TODO.md) and [local protocol](../../../methods/treerl/inference/LATENCY.md).
 - For Slurm submissions, consult `docs/slurm.local.md` locally. Keep personal account details out of shared notes.
