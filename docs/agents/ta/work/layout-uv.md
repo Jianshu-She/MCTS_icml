@@ -2,7 +2,7 @@
 status: in progress
 parent:
 depends-on: []
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 # Per-method layout with uv environments
@@ -69,9 +69,28 @@ their own copy of an RL framework (verl), so they cannot share one Python enviro
 
 ## Next steps
 
-Run a training pilot of three updates per arm on at least four GPUs (`LAYOUT=4gpu`) to measure time per update.
+Launch the 1.5B TreeRL pilot on **4 × A100 40 GB** for three optimizer updates with seed 45.
+Keep the H200 run's two actors, one reference, one vLLM engine and `gpu_memory_utilization=0.9`.
+Use the same `WANDB_PROJECT` as the H200 run to capture GPU metrics. Run from the repository root
+in a four-GPU allocation with a fresh output directory.
+
+```bash
+source scripts/load-env.sh
+out="${OUTPUT_ROOT:-$PWD/methods/treerl/outputs}/treerl/seed45_tree_a100_${SLURM_JOB_ID:-$(date +%Y%m%d-%H%M%S)}"
+GPUS="${CUDA_VISIBLE_DEVICES:-0,1,2,3}" LAYOUT=4gpu UPDATES=3 \
+  uv run --project methods/treerl --locked methods/treerl/training/train-1.5b.sh tree 45 "$out"
+```
+
+Check that all three updates finish. Record peak memory per GPU, seconds per update and cost per
+update if rates are available. Compare updates 2 and 3 with the same updates in the H200 run
+(`seed45_tree-3839171120`) to exclude startup. The three-update chain pilot follows separately.
 
 ## History
+
+### 2026-12-22 — Selected A100 40 GB for the training pilot
+
+The user chose A100 training as the next action. The existing A100 checks covered inference.
+The training pilot is pending.
 
 ### 2026-12-21 — Merged the uv layout into ta-dev
 

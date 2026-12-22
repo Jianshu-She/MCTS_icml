@@ -10,7 +10,7 @@ Re-read this file before editing and update only your own rows.
 | Feature | Status | Next step |
 | --- | --- | --- |
 | [A100 profiling](work/a100.md) | in progress | Check batch sweep 24348 |
-| [Per-method layout with uv](work/layout-uv.md) | in progress | Three-update training pilot |
+| [Per-method layout with uv](work/layout-uv.md) | in progress | [Launch three TreeRL updates on 4 × A100 40 GB](work/layout-uv.md#next-steps) |
 
 ## Read before
 
