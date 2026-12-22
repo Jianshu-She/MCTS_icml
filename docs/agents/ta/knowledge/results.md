@@ -55,6 +55,28 @@ original `mcts` conda env give identical outputs (all 500 greedy responses match
 
 Tree minus chain on A100: greedy −4, Tree30 +5 (reference: −6, +9).
 
+## TreeRL 1.5B checkpoint validation
+
+Single training seed 45, job 25210, MATH500 on H200 NVL. The [TreeRL-H200
+workspace](https://wandb.ai/timur-aisin-mbzuai/mcts-icml?nw=w5k8pyfgcjm) reads
+the final metrics from each checkpoint run.
+
+| Update | Greedy | Tree30 | IID16 maj@16 |
+| ---: | ---: | ---: | ---: |
+| 20 | 71.8% | 76.2% | 73.74% |
+| 50 | 71.2% | 76.2% | 74.45% |
+| 70 | 70.4% | 75.0% | 75.00% |
+| 100 | 70.4% | 77.2% | 74.95% |
+
+Slurm job `25371` started [Tree16 validation](evaluation.md#paper-validation-on-math500)
+on one H200 NVL on 2026-12-22. Scores were pending at submission. The four updates
+run sequentially with evaluation seed 20250906, BF16, vLLM 0.8.5 V0, temperature
+1.2, top-p 0.95, 1,024 tokens per path and 1,000 votes per question (seed 42).
+The publisher adds both Tree16 scalars and files under `tree16/` to the same
+inference runs. Check each `step_NNN/verified.json` for upload verification.
+Logs and frozen scripts are under `outputs/treerl/seed45_tree/eval/tree16-25210/`
+at `cfa8b2e` with the saved sources and diff in `provenance/`.
+
 ## W&B checkpoint logging
 
 In [mcts-icml](https://wandb.ai/timur-aisin-mbzuai/mcts-icml), use one group
