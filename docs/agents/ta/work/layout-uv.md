@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 parent:
 depends-on: []
 updated: 2026-12-22
@@ -7,7 +7,9 @@ updated: 2026-12-22
 
 # Per-method layout with uv environments
 
-**Outcome:** {when done}
+**Outcome** — Merged the per-method layout into `ta-dev` and verified the locked
+TreeRL environment on A100 and H200. Commit `4929f22` removed the root
+`requirements.txt` on December 21. See the merge entry below.
 
 ## Problem
 
@@ -38,8 +40,9 @@ their own copy of an RL framework (verl), so they cannot share one Python enviro
 - Settings: `.env` at the repository root (git-ignored; `.env.example` documents it), read by
   `scripts/load-env.sh` without overriding variables already set. `OUTPUT_ROOT` (outputs in `$OUTPUT_ROOT/treerl`,
   default `methods/treerl/outputs`), `WANDB_PROJECT`/`WANDB_ENTITY`, `HF_BUCKET`.
-- wandb: `training/train-1.5b.sh` passes the trainer's existing `--use_wandb` flags when `WANDB_PROJECT` is set; run
-  `seed<S>_<arm>`, group `1.5b-seed<S>`, a fixed id per output folder.
+- When `WANDB_PROJECT` is set, `training/train-1.5b.sh` logs `training-seed<S>_<arm>`
+  with a fixed ID per output folder. Training and inference use separate job types
+  in the same [model, method and GPU group](../knowledge/results.md#wb-checkpoint-logging).
 - Bucket: `training/sync_outputs.sh <run_dir> <hf://buckets/...> [--watch]` runs `hf sync`, skipping checkpoints
   without `checkpoint_complete.json` and DeepSpeed states, never deleting. `train-1.5b.sh` runs it every 10 min and
   once at exit (also on failure); `training/tree-vs-chain-1.5b.sbatch` syncs again after evaluation. Layout
@@ -69,28 +72,24 @@ their own copy of an RL framework (verl), so they cannot share one Python enviro
 
 ## Next steps
 
-Launch the 1.5B TreeRL pilot on **4 × A100 40 GB** for three optimizer updates with seed 45.
-Keep the H200 run's two actors, one reference, one vLLM engine and `gpu_memory_utilization=0.9`.
-Use the same `WANDB_PROJECT` as the H200 run to capture GPU metrics. Run from the repository root
-in a four-GPU allocation with a fresh output directory.
-
-```bash
-source scripts/load-env.sh
-out="${OUTPUT_ROOT:-$PWD/methods/treerl/outputs}/treerl/seed45_tree_a100_${SLURM_JOB_ID:-$(date +%Y%m%d-%H%M%S)}"
-GPUS="${CUDA_VISIBLE_DEVICES:-0,1,2,3}" LAYOUT=4gpu UPDATES=3 \
-  uv run --project methods/treerl --locked methods/treerl/training/train-1.5b.sh tree 45 "$out"
-```
-
-Check that all three updates finish. Record peak memory per GPU, seconds per update and cost per
-update if rates are available. Compare updates 2 and 3 with the same updates in the H200 run
-(`seed45_tree-3839171120`) to exclude startup. The three-update chain pilot follows separately.
+None pending. The [1.5B TreeRL run record](treerl-1.5b.md) covers the subsequent
+training, calibration and checkpoint evaluations.
 
 ## History
 
-### 2026-12-22 — Selected A100 40 GB for the training pilot
+### 2026-12-21 — Published H200 results and compared both GPUs
 
-The user chose A100 training as the next action. The existing A100 checks covered inference.
-The training pilot is pending.
+The user requested an H200 W&B artifact. Run [quskj0lr](https://wandb.ai/timur-aisin-mbzuai/mcts-icml/runs/quskj0lr)
+logged eight scores and `math500-env-check-h200-seed45-step50:v0` in `timur-aisin-mbzuai/mcts-icml`.
+All 40 files matched the local payload byte for byte after a fresh download. The artifact includes
+the H200 jobs 24308, 24309 and 25131 and the separate paired logits diagnostic.
+
+Downloaded the A100 artifact from run `pgzfndnc` (digest `ae0a7fa7042972293e0b649afa993487`).
+For both A100 checkpoints, the original and uv prediction files matched byte for byte.
+Compared the full uv runs from jobs 511134 and 25131 by ID, checking questions, gold answers
+and decoding settings. See the [comparison](../knowledge/results.md#h200-nvl-versus-a100-sxm4-40gb).
+The A100 artifact contains no logits. Local scripts and `gpu-comparison.json` are in
+`outputs/env-check-25131/wandb-export/`. No new inference.
 
 ### 2026-12-21 — Merged the uv layout into ta-dev
 
