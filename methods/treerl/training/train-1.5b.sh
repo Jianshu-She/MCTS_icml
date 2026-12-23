@@ -6,7 +6,8 @@
 #   GPUS        comma-separated GPU ids (default 0,1,2,3,4,5)
 #   LAYOUT      6gpu (2 actor ranks, 2 reference ranks, 2 vLLM engines; default)
 #               4gpu (2 actor ranks, 1 reference rank, 1 vLLM engine)
-#   UPDATES     optimizer updates before stopping (default 50); a checkpoint is saved every 10 updates
+#   UPDATES     optimizer updates before stopping (default 50)
+#   SAVE_STEPS  checkpoint interval in optimizer updates (default 10)
 #   SAVE_OPTIMIZER=1   also save local DeepSpeed state at checkpoints and at the last update
 #   SAVE_BRANCH_TRACES=1   record root token scores and branch outcomes for offline calibration
 # Also read from <repo>/.env (see .env.example); variables already set win:
@@ -140,7 +141,7 @@ ARGS=(
   # Task, checkpoints and run length
   --task_type qwen-math-reinforce
   --training_type math
-  --save_steps 10
+  --save_steps "${SAVE_STEPS:-10}"
   --stop_after_updates "$UPDATES"
   --seed "$SEED"
 )

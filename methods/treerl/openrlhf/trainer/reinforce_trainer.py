@@ -511,3 +511,12 @@ class ReinforceTrainer(ABC):
                 with open(os.path.join(checkpoint_dir, "checkpoint_complete.json"), "w") as stream:
                     json.dump({"status": "complete", "global_step": global_step}, stream)
                     stream.write("\n")
+                # Submit only after the checkpoint marker has been closed. A scheduler
+                # failure must not discard the remaining training updates.
+                hook = os.environ.get("TREERL_CHECKPOINT_HOOK")
+                if hook:
+                    import subprocess
+                    try:
+                        subprocess.run([hook, checkpoint_dir, str(global_step)], check=True, timeout=60)
+                    except (OSError, subprocess.SubprocessError) as exc:
+                        print(f"Checkpoint hook failed at update {global_step}: {exc}", flush=True)

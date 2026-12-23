@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: paused
 parent:
 depends-on: []
 updated: 2026-12-22
@@ -69,23 +69,72 @@ their own copy of an RL framework (verl), so they cannot share one Python enviro
 
 ## Next steps
 
-Launch the 1.5B TreeRL pilot on **4 × A100 40 GB** for three optimizer updates with seed 45.
-Keep the H200 run's two actors, one reference, one vLLM engine and `gpu_memory_utilization=0.9`.
-Use the same `WANDB_PROJECT` as the H200 run to capture GPU metrics. Run from the repository root
-in a four-GPU allocation with a fresh output directory.
-
-```bash
-source scripts/load-env.sh
-out="${OUTPUT_ROOT:-$PWD/methods/treerl/outputs}/treerl/seed45_tree_a100_${SLURM_JOB_ID:-$(date +%Y%m%d-%H%M%S)}"
-GPUS="${CUDA_VISIBLE_DEVICES:-0,1,2,3}" LAYOUT=4gpu UPDATES=3 \
-  uv run --project methods/treerl --locked methods/treerl/training/train-1.5b.sh tree 45 "$out"
-```
-
-Check that all three updates finish. Record peak memory per GPU, seconds per update and cost per
-update if rates are available. Compare updates 2 and 3 with the same updates in the H200 run
-(`seed45_tree-3839171120`) to exclude startup. The three-update chain pilot follows separately.
+Keep training paused at the user's request. For a future launch use the updated
+`outputs/treerl-1.5b-a100-ea080af/code/` snapshot and check both `calibration/rank-*.jsonl` files.
+For a future run, use W&B for
+sampled peak GPU memory and optimizer update durations. Compare updates 2 and 3 with the
+[H200 run](https://wandb.ai/timur-aisin-mbzuai/mcts-icml/runs/seed45_tree-3839171120)
+(190.27 and 185.17 seconds from successive `train/global_step` timestamps).
+Check `eval-{50,100}.job` under the run directory and the 500-question greedy and Tree30
+counts in `eval/tree/step_{050,100}/summary.json`. No chain run was requested here.
 
 ## History
+
+### 2026-12-22 — Enabled root and branch traces in the 100-update launcher
+
+Pulled `ea080af` with the collector from `9cf98e8`. Resolved the launcher comment conflict
+and kept the local checkpoint interval and evaluation hooks. The user requested H200-style
+statistics. The A100 launcher now exports `SAVE_BRANCH_TRACES=1` for offline calibration.
+The checkpoint evaluations still use greedy and Tree30. The snapshot, commit and diff are
+under `outputs/treerl-1.5b-a100-ea080af/`. The previous job snapshot is unchanged.
+ShellCheck, input hashes, stubbed training and evaluation submissions, and an isolated
+writer check with synthetic nodes for two ranks passed. No GPU job was submitted.
+
+### 2026-12-22 — Training paused pending H200 branching statistics
+
+The user requested the H200 branching statistics and asked to keep training paused.
+At 16:52 Dubai time job 514518 was absent from the queue. Slurm returned an invalid
+job ID and its accounting database was unavailable. Neither the Slurm log nor the
+training output directory was present. The reason is unknown. No replacement was
+submitted. Pulling `ta-dev` and fetching the other origin branches found no updates
+to the training collector. The local snapshot still has the original logging.
+
+### 2026-12-22 — Submitted one four-A100 allocation for the full 1.5B run
+
+The user replaced the three-update pilot with single-GPU checks followed by one 100-update
+TreeRL run and separate one-GPU evaluations at updates 50 and 100. Slurm accepted job 514518
+on the long partition, pending resources at submission. No training results yet.
+
+The agent kept seed 45 and the H200 training settings, including two actors, one reference
+and one vLLM engine at 0.9. The periodic save interval changes from 10 to 50. The trainer
+also writes its standard final model. Across the two machines, hardware, environment and
+save cadence may all affect wall time. The H200 base model's exact revision is unverified.
+
+Slurm rejected an initial script with monitoring commands during validation. The revised
+`training/tree-100-1.5b.sbatch` runs training in the foreground. After rank zero closes the
+completion marker, the opt-in hook `training/submit-eval-1.5b.sh` submits
+`inference/eval-step-1.5b.sbatch` for that checkpoint. Missing submissions are retried at
+training exit. ShellCheck, shfmt, uv pip check and Slurm test-only checks passed. The
+isolated save method with stubbed training and Slurm covered incomplete checkpoints, retry,
+deduplication and training failure. The evaluation validator passed on prior MATH500 results.
+
+Run at `091c07d` plus `outputs/treerl-1.5b-a100-514476/git.diff`. This folder holds the
+fixed source and data in `code/`, hashes in `inputs.sha256`, `submit.sh` and the Slurm log.
+Single training seed 45 on `datasets/train/minimal_1600.jsonl`, Qwen2.5-Math-1.5B-Instruct
+revision `aafeb0fc6f22cbf0eaeed126eff8be45b0360a35`, locked TreeRL uv environment,
+Spack CUDA 12.4, 32 CPUs, 128 GiB RAM, 24-hour limit. Evaluation seed 20250906 on
+`datasets/eval/minimal_math500.jsonl`. Output directory
+`$OUTPUT_ROOT/treerl/seed45_tree_a100_514518`. Expected W&B ID `seed45_tree_a100_514518-2957279899`.
+
+### 2026-12-22 — Checked the actor and rollout engine separately on one A100
+
+Debug checks on Slurm 514476, commit `091c07d`, scripts and logs in
+`outputs/treerl-1.5b-a100-514476/`. Ray/vLLM generated six completions at 0.90 memory
+utilization. CUDA 12.0 rejected GCC 13 when compiling FusedAdam. Resolved by using the
+cluster's existing Spack CUDA 12.4 toolkit with the same TreeRL environment. A disposable
+one-rank BF16 ZeRO-2 actor with gradient checkpointing completed a synthetic 1,024-token
+forward, backward and optimizer step (28.77 GiB peak PyTorch allocation). Cross-GPU weight
+broadcast and joint training require the four-GPU job.
 
 ### 2026-12-22 — Selected A100 40 GB for the training pilot
 
