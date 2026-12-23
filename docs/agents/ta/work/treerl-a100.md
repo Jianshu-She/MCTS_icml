@@ -71,6 +71,9 @@ output directory at `$OUTPUT_ROOT/treerl/seed45_tree_a100_<job-id>` for ten mode
 and optimizer checkpoint pairs, the final export, 800 trace records per actor,
 `training.log` and `provenance/`. Keep optimizer state local. When comparing
 checkpoints, save the inference layout as `TreeRL-A100`.
+For the timing comparison, the earlier layout record specified H200 updates
+2 and 3, which took 190.27 and 185.17 seconds from successive W&B
+`train/global_step` timestamps. Compare the corresponding A100 updates.
 
 Queue one MATH500 greedy and Tree30 evaluation on a single A100 for each of
 updates 20, 50, 70 and 100, after the training job succeeds. Submit from the
@@ -89,6 +92,13 @@ done
 ```
 
 ## History
+
+2026-12-23 — Committed the local A100 checkpoint-hook changes and CIAI
+training and deferred evaluation launchers. Reconciled `ta-dev` with upstream
+`1630f34`, preserving the CIAI run record and the upstream DAPO and H200 work.
+ShellCheck passed, as did all 16 TreeRL inference tests and six DAPO reporting
+tests in the available TreeRL environment. The upstream changes did not alter
+the training entry point or optimizer code.
 
 2026-12-23 — The user requested MATH500 evaluations at updates 20, 50, 70
 and 100. Added the CIAI evaluation wrapper with the locked uv environment,

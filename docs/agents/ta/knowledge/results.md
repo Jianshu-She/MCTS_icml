@@ -8,7 +8,7 @@ for the voting and timing definitions.
 ## 1.5B greedy and Tree30 reproduction
 
 Qwen2.5-Math-1.5B-Instruct, training seed 45, update 50. Accuracy is shown as correct answers
-out of 500 and as a percentage. The external reference is the [README table](../../../../README.md#results-so-far).
+out of 500 and as a percentage. The external reference is the [released table](../../../../methods/treerl/results/math500/table.txt).
 
 | Training | Decoding | Local | External reference | Job |
 | --- | --- | ---: | ---: | ---: |
@@ -54,6 +54,41 @@ original `mcts` conda env give identical outputs (all 500 greedy responses match
 | Chain | Tree30 | 375 (75.0%) | 377 (75.4%) | 30 |
 
 Tree minus chain on A100: greedy −4, Tree30 +5 (reference: −6, +9).
+
+### H200 NVL versus A100-SXM4-40GB
+
+Both uv runs used the same 500 questions, seed 45 step 50 checkpoints and evaluation seed
+20250906. The comparison pairs predictions by question ID. Different answers count exact string
+changes. Different grades count changes in correctness under the repository grader.
+
+| Training | Decoding | H200 correct | A100 correct | Different response texts | Different answers | Different grades |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| TreeRL | Greedy | 351 | 355 | 230 | 64 | 22 |
+| TreeRL | Tree30 | 387 | 380 | 497 | 81 | 33 |
+| Chain | Greedy | 357 | 359 | 214 | 57 | 22 |
+| Chain | Tree30 | 376 | 375 | 499 | 80 | 29 |
+
+## TreeRL 1.5B checkpoint validation
+
+Single training seed 45, job 25210, MATH500 on H200 NVL. The [TreeRL-H200
+workspace](https://wandb.ai/timur-aisin-mbzuai/mcts-icml?nw=w5k8pyfgcjm) reads
+the final metrics from each checkpoint run.
+
+| Update | Greedy | Tree30 | IID16 maj@16 | Tree16 maj@16 | Tree16 mean@16 |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 20 | 71.8% | 76.2% | 73.74% | 72.45% | 64.44% |
+| 50 | 71.2% | 76.2% | 74.45% | 73.37% | 67.95% |
+| 70 | 70.4% | 75.0% | 75.00% | 74.19% | 68.81% |
+| 100 | 70.4% | 77.2% | 74.95% | 73.62% | 69.43% |
+
+Slurm job `25371` completed [Tree16 validation](evaluation.md#paper-validation-on-math500)
+on one H200 NVL on 2026-12-22. All five scores per update matched the W&B
+checkpoint runs. The four updates ran with evaluation seed 20250906, BF16, vLLM 0.8.5 V0, temperature
+1.2, top-p 0.95, 1,024 tokens per path and 1,000 votes per question (seed 42).
+The publisher adds both Tree16 scalars and files under `tree16/` to the same
+inference runs. Check each `step_NNN/verified.json` for upload verification.
+Logs and frozen scripts are under `outputs/treerl/seed45_tree/eval/tree16-25210/`
+at `cfa8b2e` with the saved sources and diff in `provenance/`.
 
 ## W&B checkpoint logging
 
@@ -103,15 +138,22 @@ decoders at each checkpoint.
 - **W&B** — See [W&B checkpoint logging](#wb-checkpoint-logging) for training
   and inference. The earlier environment checks that combine multiple training
   methods remain in `inference-MATH500`.
+- **TreeRL training traces** — In [seed 45 run files](https://wandb.ai/timur-aisin-mbzuai/mcts-icml/runs/seed45_tree-3839171120/files),
+  `calibration/` contains both raw rank files, the schema guide, per-update CSV,
+  summary and threshold replay. The W&B summary table is `calibration/by_update`.
 - **Raw evaluation outputs** (`predictions.jsonl`, `summary.json`, `run.log`, `git.diff`): under the cluster's
   `$OUTPUT_ROOT` (`.env`; on this cluster `/nfs-stor/qirong.ho/ta/outputs/`), one folder per run. Not in git.
 - **wandb** (`timur-aisin-mbzuai/mcts-icml`): training curves, one run per training run; evaluation results as
   artifacts. A100 env check: run `pgzfndnc`, artifact `math500-env-check-seed45-step50` (all four runs above).
   Download: `wandb artifact get timur-aisin-mbzuai/mcts-icml/math500-env-check-seed45-step50:latest`.
+- **H200 NVL** — [W&B run quskj0lr](https://wandb.ai/timur-aisin-mbzuai/mcts-icml/runs/quskj0lr)
+  and [artifact v0](https://wandb.ai/timur-aisin-mbzuai/mcts-icml/artifacts/evaluation/math500-env-check-h200-seed45-step50/v0).
+  The original and uv folders hold the full evaluations. The logits folder holds the separate diagnostic.
 - **Checkpoints**: HF bucket `hf://buckets/timur-aisin/MCTS` under `treerl/<run>/` (`training/sync_outputs.sh`);
   the released 1.5B checkpoints are listed in the [README](../../../../README.md).
 - **In git**: summaries only, in `methods/treerl/results/` (published per-question labels) and these docs.
 
+## Six-response accuracy and latency
 
 The authors report external 7B MATH500 results in the conference response.
 See [Table A](conference-response.md#table-a) for latency and token counts and

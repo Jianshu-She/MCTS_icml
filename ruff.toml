@@ -4,6 +4,8 @@ line-length = 120
 target-version = "py312"
 # Preserve the upstream sources for comparison and for the TreeRL 7B patch.
 extend-exclude = [
+  "methods/dapo/recipe", # Unmodified verl release files.
+  "methods/dapo/training/math_verifier.py", # Link to the original TreeRL verifier.
   "methods/treerl/openrlhf",
   "methods/treerl/training/train_reinforce_ray.py",
 ]

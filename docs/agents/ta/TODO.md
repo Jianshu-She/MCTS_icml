@@ -2,6 +2,18 @@
 
 Move a problem to the relevant feature's Next steps when a fix is planned.
 
+### 2026-12-23 — Recheck the DAPO history export before using the SDK scanner
+
+The [restored W&B run](work/dapo-1.5b.md#2026-12-23--restored-the-wb-history-for-training-job-25373)
+has 100 verified updates. Use `run.history(samples=500, pandas=False)` for
+this run until `scan_history()` returns each step once.
+
+### 2026-12-23 — Check W&B finalization before the next DAPO training run
+
+[Training 25373](work/dapo-1.5b.md#2026-12-23--verified-training-completion-and-diagnosed-the-evaluation-failure)
+completed 100 updates. W&B recorded 98 and no exit event. Check that the
+Ray worker flushes the final metrics and finishes W&B before it exits.
+
 ### 2026-12-22 — Revisit the 7B setup patch when needed (later)
 
 The 1.5B training changes leave three hunks of `methods/treerl/qwen7b/patches/treerl_7b.patch`
@@ -53,7 +65,7 @@ chain results cannot establish how TreeRL compares with DAPO.
 
 ### 2026-12-17 — Answer equivalence affects voting and scoring (later)
 
-[README grading note](../../../README.md#results-so-far) documents errors with undelimited LaTeX.
+The [7B grading check](knowledge/results.md#exploratory-7b-grading-check) documents the effect of LaTeX delimiters.
 The reproduction retains the reference grader. The exploratory regrade of saved 7B winners left vote clusters unchanged.
 A full comparison with a revised grader would need consistent clustering and scoring for both arms.
 
