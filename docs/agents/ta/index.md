@@ -11,7 +11,8 @@ Re-read this file before editing and update only your own rows.
 | --- | --- | --- |
 | [A100 profiling](work/a100.md) | in progress | Check batch sweep 24348 |
 | [TreeRL 1.5B on A100](work/treerl-a100.md) | planned | Reproduce H200 job 25210 on four A100s for 100 updates |
-| [Per-method layout with uv](work/layout-uv.md) | in progress | [Launch three TreeRL updates on 4 × A100 40 GB](work/layout-uv.md#next-steps) |
+| [1.5B DAPO](work/dapo-1.5b.md) | in progress | Check MATH500 inference 25595 and verify all four W&B runs |
+| [TreeRL 1.5B training and evaluation](work/treerl-1.5b.md) | in progress | Check job 25607 and verify four step-100 online scores in W&B |
 
 ## Read before
 
