@@ -27,12 +27,13 @@ MATH-test problems, then re-tested on the 1,704 remaining MATH-test problems. Th
 
 ## Layout
 
-The released results above use TreeRL. Each method has its own framework source, launchers,
-`pyproject.toml` and `uv.lock`. Use its directory as the working directory for experiments.
+The released results above use TreeRL. Each method has its own launchers, `pyproject.toml`
+and `uv.lock`. Use its directory as the working directory for experiments.
 
 | Method | Training options | Evaluation |
 | --- | --- | --- |
 | [TreeRL](methods/treerl/) | EPTree or independent chains with OpenRLHF | Greedy, Tree30 and latency procedures |
+| [DAPO](methods/dapo/) | 1.5B independent rollouts with verl | MATH500 greedy, Tree30, Tree16 and IID16 in the TreeRL environment |
 
 [`common/`](common/) holds code shared by the methods and is installed editable in each environment.
 
@@ -42,6 +43,7 @@ Install [uv](https://docs.astral.sh/uv/). From the repository root, choose the m
 
 ```bash
 (cd methods/treerl && uv sync --locked)
+(cd methods/dapo && uv sync --locked)
 ```
 
 For TreeRL on GPU nodes, set `CUDA_HOME` before importing DeepSpeed, for example with
