@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import os
 import sys
 import time
@@ -456,7 +455,7 @@ def tree_inference(
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", required=True)
-    parser.add_argument("--method", choices=["chain", "tree"], required=True)
+    parser.add_argument("--method", choices=["chain", "tree", "dapo"], required=True)
     parser.add_argument("--step", type=int, required=True)
     parser.add_argument("--data", default="datasets/eval/minimal_math500.jsonl")
     parser.add_argument("--output-dir", default="results/minimal_2x2")
