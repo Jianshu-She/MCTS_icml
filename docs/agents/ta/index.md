@@ -10,8 +10,8 @@ Re-read this file before editing and update only your own rows.
 | Feature | Status | Next step |
 | --- | --- | --- |
 | [A100 profiling](work/a100.md) | in progress | Check batch sweep 24348 |
-| [TreeRL 1.5B on A100](work/treerl-a100.md) | planned | Reproduce H200 job 25210 on four A100s for 100 updates |
-| [Per-method layout with uv](work/layout-uv.md) | in progress | [Launch three TreeRL updates on 4 × A100 40 GB](work/layout-uv.md#next-steps) |
+| [TreeRL 1.5B on A100](work/treerl-a100.md) | in progress | Monitor job 517173; 16 of 100 updates completed |
+| [Per-method layout with uv](work/layout-uv.md) | paused | [A100 launcher ready with branching traces, awaiting resume](work/layout-uv.md#next-steps) |
 
 ## Read before
 
