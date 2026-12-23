@@ -1,0 +1,3 @@
+# Keep the two upstream files with trailing spaces byte-identical to verl v0.4.1.
+recipe/Notice.txt whitespace=-blank-at-eol
+recipe/dapo/config/dapo_trainer.yaml whitespace=-blank-at-eol
