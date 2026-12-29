@@ -90,6 +90,26 @@ class SubmissionTest(unittest.TestCase):
         self.launch("r1", "pair", ok=False)
         self.assertEqual(len(self.calls.read_text().splitlines()), 1)
 
+    def test_eval_is_deferred_and_gated(self):
+        args = ("r1", "eval", "100", "45", "27001")
+        out = self.root / "out/treerl/tree7b-r1-8k-100-seed45-full-27001"
+        out.mkdir(parents=True)
+        self.launch(*args, ok=False)
+        (out / "success").write_text(COMMIT)
+        self.launch(*args, ok=False)
+        for step in range(20, 101, 20):
+            folder = out / f"ckpt/_actor_global_step{step}"
+            folder.mkdir(parents=True)
+            (folder / "checkpoint_complete.json").write_text("{}")
+        self.launch("m7i", *args[1:], ok=False)
+        self.launch(*args)
+        smoke, full = self.calls.read_text().splitlines()
+        self.assertIn("eval/h200.sbatch r1 100 45 27001", smoke)
+        self.assertTrue(smoke.endswith(f"{COMMIT} smoke"))
+        self.assertIn("--array=20-100:20%1", full)
+        self.assertIn("--dependency=afterok:101 --kill-on-invalid-dep=yes", full)
+        self.assertTrue(full.endswith(f"{COMMIT} 101"))
+
 
 class CheckpointTest(unittest.TestCase):
     def test_export_and_receipts(self):

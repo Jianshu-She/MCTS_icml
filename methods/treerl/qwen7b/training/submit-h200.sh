@@ -26,6 +26,11 @@ changes=$(git status --porcelain -- methods/treerl scripts common)
 [[ -z $changes ]] || { echo "Dirty checkout" >&2; exit 1; }
 commit=$(git rev-parse HEAD)
 name=t7b-$profile-$steps-$seed-${commit:0:8}
+if [[ $mode == eval ]]; then
+  train=${5:?Pass the completed full training job ID}
+  [[ $train =~ ^[0-9]+$ ]] || exit 2
+  name=t7b-eval-$train
+fi
 queued=$(squeue --noheader --me --name="$name,$name-test" --format=%i)
 [[ -z $queued ]] || { echo "Already queued or running: $queued" >&2; exit 1; }
 submit() {
@@ -38,6 +43,27 @@ submit() {
 
 options=(--job-name="$name" --time="$wall")
 case $mode in
+  eval)
+    out=$OUTPUT_ROOT/treerl/tree7b-$profile-8k-$steps-seed$seed-full-$train
+    [[ -s $out/success && $(cat "$out/success") == "$commit" ]] || {
+      echo "Need a completed training run with the same profile, schedule, seed and commit" >&2
+      exit 1
+    }
+    job=methods/treerl/qwen7b/eval/h200.sbatch
+    args=("$profile" "$steps" "$seed" "$train" "$commit")
+    for ((step=20; step<=steps; step+=20)); do
+      [[ -s $out/ckpt/_actor_global_step$step/checkpoint_complete.json ]] || {
+        echo "Missing checkpoint at step $step" >&2
+        exit 1
+      }
+    done
+    smoke=$(submit --job-name="$name-test" --time=01:00:00 "$job" "${args[@]}" smoke)
+    echo "Evaluation smoke job $smoke"
+    array=$(submit --job-name="$name" --dependency="afterok:$smoke" --kill-on-invalid-dep=yes \
+      --array="20-$steps:20%1" "$job" "${args[@]}" "$smoke")
+    echo "Evaluation array $array"
+    exit 0
+    ;;
   smoke | pair)
     smoke=$(submit --job-name="$name-test" "$job" "$profile" smoke "$steps" "$seed" "$commit")
     echo "Smoke job $smoke"
@@ -53,7 +79,7 @@ case $mode in
       exit 1
     }
     ;;
-  *) echo "Usage: $0 {r1|m7i} {smoke|pair|full} [100|340] [seed] [completed-smoke-id]" >&2; exit 2 ;;
+  *) echo "Usage: $0 {r1|m7i} {smoke|pair|full|eval} [100|340] [seed] [prior-job-id]" >&2; exit 2 ;;
 esac
 full=$(submit "${options[@]}" "$job" "$profile" full "$steps" "$seed" "$commit" "$smoke")
 echo "Training job $full"
