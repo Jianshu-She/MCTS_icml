@@ -1,5 +1,6 @@
 # 7B one-to-one runs (Qwen2.5-7B-Instruct, MATH train -> MATH test)
 
+For a single three-update job, see the [7B and 14B H200 timing pilot](PILOT.md).
 For the separate **8,192-token H200 setup**, see [TreeRL 7B on H200](H200.md).
 It includes the original paper's distilled 7B and the draft's 7B Instruct as separate launch options.
 The settings below describe the earlier 2,048-token runs.
