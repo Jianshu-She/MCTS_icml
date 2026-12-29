@@ -27,7 +27,8 @@ commit=${4:?commit}
 [[ $phase == smoke || $phase == full ]]
 [[ $H200_UPDATES == 100 || $H200_UPDATES == 340 ]]
 [[ $seed =~ ^[0-9]+$ && $commit == "$(git rev-parse HEAD)" ]]
-[[ -z $(git status --porcelain -- methods/treerl common scripts) ]] || {
+changes=$(git status --porcelain -- methods/treerl common scripts)
+[[ -z $changes ]] || {
   echo "Dirty training checkout" >&2
   exit 1
 }

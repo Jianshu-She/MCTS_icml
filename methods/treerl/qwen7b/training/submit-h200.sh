@@ -13,11 +13,21 @@ case $steps in
   340) wall=7-00:00:00 ;;
   *) echo "Choose 100 (draft) or 340 (TreeRL Figure 6)" >&2; exit 2 ;;
 esac
-[[ $seed =~ ^[0-9]+$ && $seed -le 4294967294 ]] || { echo "Invalid seed" >&2; exit 2; }
+[[ $seed =~ ^(0|[1-9][0-9]{0,9})$ && $seed -le 4294967294 ]] || { echo "Invalid seed" >&2; exit 2; }
 [[ -f $job && -f .env ]] || { echo "Run from the checkout root with .env" >&2; exit 2; }
-[[ -z $(git status --porcelain -- methods/treerl scripts common) ]] || { echo "Dirty checkout" >&2; exit 1; }
+unset MCTS_ENV_FILE OUTPUT_ROOT WANDB_ENTITY WANDB_PROJECT
+source scripts/load-env.sh
+: "${WANDB_PROJECT:?Set WANDB_PROJECT in .env}" "${OUTPUT_ROOT:?Set OUTPUT_ROOT in .env}"
+[[ $OUTPUT_ROOT == /* && $OUTPUT_ROOT != "$PWD"* ]] || {
+  echo "Use an absolute OUTPUT_ROOT outside the run worktree" >&2
+  exit 1
+}
+changes=$(git status --porcelain -- methods/treerl scripts common)
+[[ -z $changes ]] || { echo "Dirty checkout" >&2; exit 1; }
 commit=$(git rev-parse HEAD)
 name=t7b-$profile-$steps-$seed-${commit:0:8}
+queued=$(squeue --noheader --me --name="$name,$name-test" --format=%i)
+[[ -z $queued ]] || { echo "Already queued or running: $queued" >&2; exit 1; }
 submit() {
   local id
   id=$(sbatch --parsable "$@") || return 1
@@ -37,8 +47,6 @@ case $mode in
   full)
     smoke=${5:?Pass the successful smoke job ID}
     [[ $smoke =~ ^[0-9]+$ ]] || exit 2
-    unset MCTS_ENV_FILE OUTPUT_ROOT
-    source scripts/load-env.sh
     prior=${OUTPUT_ROOT:?}/treerl/tree7b-$profile-8k-$steps-seed$seed-smoke-$smoke
     [[ -s $prior/smoke-eval.json && $(cat "$prior/success") == "$commit" ]] || {
       echo "Need a successful smoke for this checkout, schedule and seed" >&2
