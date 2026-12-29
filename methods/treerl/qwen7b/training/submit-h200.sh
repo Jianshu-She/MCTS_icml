@@ -14,6 +14,17 @@ case $steps in
   *) echo "Choose 100 (draft) or 340 (TreeRL Figure 6)" >&2; exit 2 ;;
 esac
 [[ $seed =~ ^(0|[1-9][0-9]{0,9})$ && $seed -le 4294967294 ]] || { echo "Invalid seed" >&2; exit 2; }
+if [[ $mode == pilot ]]; then
+  [[ $steps == 100 && $# -le 6 ]] || { echo "Pilot uses the 100-update schedule" >&2; exit 2; }
+  rate=${5:?Enter the all-in credits per hour for the entire four-H200 job}
+  minutes=$(python3 methods/treerl/qwen7b/training/pilot.py limit "$rate")
+  echo "Timing only: $profile, seed $seed, 3 updates, one checkpoint, no follow-up jobs"
+  if [[ $# == 5 ]]; then
+    echo "Preview only. Append --submit to queue this pilot."
+    exit 0
+  fi
+  [[ $6 == --submit ]] || exit 2
+fi
 [[ -f $job && -f .env ]] || { echo "Run from the checkout root with .env" >&2; exit 2; }
 unset MCTS_ENV_FILE OUTPUT_ROOT WANDB_ENTITY WANDB_PROJECT
 source scripts/load-env.sh
@@ -26,6 +37,7 @@ changes=$(git status --porcelain -- methods/treerl scripts common)
 [[ -z $changes ]] || { echo "Dirty checkout" >&2; exit 1; }
 commit=$(git rev-parse HEAD)
 name=t7b-$profile-$steps-$seed-${commit:0:8}
+if [[ $mode == pilot ]]; then name=timing-$profile-$seed-${commit:0:8}; fi
 if [[ $mode == eval ]]; then
   train=${5:?Pass the completed full training job ID}
   [[ $train =~ ^[0-9]+$ ]] || exit 2
@@ -43,6 +55,12 @@ submit() {
 
 options=(--job-name="$name" --time="$wall")
 case $mode in
+  pilot)
+    id=$(submit --job-name="$name" --time="$minutes" --no-requeue "$job" "$profile" pilot "$steps" "$seed" "$commit" "$rate" "$minutes")
+    echo "Timing job $id"
+    echo "Report: $OUTPUT_ROOT/treerl/tree7b-$profile-8k-$steps-seed$seed-pilot-$id/timing.json"
+    exit 0
+    ;;
   eval)
     out=$OUTPUT_ROOT/treerl/tree7b-$profile-8k-$steps-seed$seed-full-$train
     [[ -s $out/success && $(cat "$out/success") == "$commit" ]] || {
@@ -79,7 +97,7 @@ case $mode in
       exit 1
     }
     ;;
-  *) echo "Usage: $0 {r1|m7i} {smoke|pair|full|eval} [100|340] [seed] [prior-job-id]" >&2; exit 2 ;;
+  *) echo "Usage: $0 {r1|m7i} {smoke|pair|full|eval|pilot} [100|340] [seed] [prior-job-id or pilot-rate [--submit]]" >&2; exit 2 ;;
 esac
 full=$(submit "${options[@]}" "$job" "$profile" full "$steps" "$seed" "$commit" "$smoke")
 echo "Training job $full"

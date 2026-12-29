@@ -131,8 +131,8 @@ def smoke_eval(folder):
 
 
 def verify(out, updates):
-    smoke = updates == 2
-    for step in [2] if smoke else range(10, updates + 1, 10):
+    smoke = updates in (2, 3)
+    for step in [updates] if smoke else range(10, updates + 1, 10):
         check_export(out / f"ckpt/_actor_global_step{step}", step)
     check_export(out / "final")
     state = out / f"ckpt/_actor_ckpt_global_step{updates}/global_step{updates}"
@@ -150,7 +150,7 @@ def verify(out, updates):
     if not any(p.stat().st_size for p in (out / "wandb").glob(f"*/run-{out.name}.wandb")):
         raise ValueError("Missing local W&B run record")
     if smoke:
-        result = smoke_eval(out / "ckpt/_actor_global_step2")
+        result = smoke_eval(out / f"ckpt/_actor_global_step{updates}")
         (out / "smoke-eval.json").write_text(json.dumps(result) + "\n")
 
 

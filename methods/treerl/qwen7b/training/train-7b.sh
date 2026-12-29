@@ -53,7 +53,10 @@ case $VARIANT in
         *) echo "Unsupported H200 schedule" >&2; exit 2 ;;
       esac
       UPDATES=$H200_UPDATES
-      if [[ ${TREERL_SMOKE:-0} == 1 ]]; then
+      if [[ ${TREERL_PILOT:-0} == 1 ]]; then
+        UPDATES=3
+        SAVE_STEPS=3
+      elif [[ ${TREERL_SMOKE:-0} == 1 ]]; then
         UPDATES=2
         SAVE_STEPS=2
       fi

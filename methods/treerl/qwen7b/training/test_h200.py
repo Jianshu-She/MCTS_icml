@@ -36,13 +36,14 @@ class RecipeTest(unittest.TestCase):
             if isinstance(f, ast.FunctionDef) and f.name == "create_vllm_engines"
         )
 
-    def launch(self, variant, steps=100, smoke=False):
+    def launch(self, variant, steps=100, smoke=False, pilot=False):
         env = dict(
             os.environ,
             PATH=f"{self.root}:{os.environ['PATH']}",
             BASE_MODEL="/model",
             TREERL_7B_BUILD=str(self.build),
             TREERL_SMOKE=str(int(smoke)),
+            TREERL_PILOT=str(int(pilot)),
             H200_UPDATES=str(steps),
             WANDB_PROJECT="test",
             WANDB_GROUP="test",
@@ -57,6 +58,14 @@ class RecipeTest(unittest.TestCase):
             context = {"argparse": argparse, "datetime": datetime, "train": Mock()}
             exec(compile(ast.Module(self.main, []), "train", "exec"), context)  # noqa: S102 - local trainer parser
         return context["args"]
+
+    def test_timing_recipe(self):
+        for variant in ("m7i-8k", "r1-8k"):
+            pilot = vars(self.launch(variant, pilot=True))
+            full = vars(self.launch(variant))
+            self.assertEqual(pilot["stop_after_updates"], 3)
+            self.assertEqual(pilot["save_steps"], 3)
+            self.assertEqual({k for k in full if full[k] != pilot[k]}, {"stop_after_updates", "save_steps"})
 
     def test_schedule(self):
         for steps, episodes in [(100, 1), (340, 4)]:

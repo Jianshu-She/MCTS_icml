@@ -11,6 +11,7 @@
 #SBATCH --open-mode=append
 # Submit through submit-h200.sh from a clean, fixed checkout on Jebel.
 set -euo pipefail
+started=$(date +%s)
 
 cd "${SLURM_SUBMIT_DIR:?}"
 profile=${1:?r1 or m7i}
@@ -24,7 +25,7 @@ phase=${1:?smoke or full}
 export H200_UPDATES=${2:?schedule}
 seed=${3:?seed}
 commit=${4:?commit}
-[[ $phase == smoke || $phase == full ]]
+[[ $phase == smoke || $phase == full || $phase == pilot ]]
 [[ $H200_UPDATES == 100 || $H200_UPDATES == 340 ]]
 [[ $seed =~ ^[0-9]+$ && $commit == "$(git rev-parse HEAD)" ]]
 changes=$(git status --porcelain -- methods/treerl common scripts)
@@ -53,9 +54,15 @@ mkdir -p "$root"
 mkdir "$out"
 mkdir "$out/provenance"
 echo "TreeRL $phase $commit on $(hostname) in $out"
-export TREERL_SMOKE=0
+export TREERL_SMOKE=0 TREERL_PILOT=0
 updates=$H200_UPDATES
-if [[ $phase == smoke ]]; then
+if [[ $phase == pilot ]]; then
+  export TREERL_PILOT=1 WANDB_TAGS=timing-pilot PILOT_START="$started" PILOT_JOB_RATE=${5:?hourly job rate}
+  minutes=$(python3 "$q/training/pilot.py" limit "$PILOT_JOB_RATE")
+  [[ $minutes == "${6:?expected minutes}" && $H200_UPDATES == 100 ]]
+  printf 'credits_per_job_hour=%s\nmax_minutes=%s\n' "$PILOT_JOB_RATE" "$minutes" >"$out/provenance/budget"
+  updates=3
+elif [[ $phase == smoke ]]; then
   export TREERL_SMOKE=1 WANDB_TAGS=smoke
   updates=2
 else
@@ -85,6 +92,10 @@ uv sync --project "$project" --locked
 export PATH="$project/.venv/bin:$PATH"
 uv pip freeze --python "$project/.venv/bin/python" >"$out/provenance/packages.txt"
 "$q/setup_code.sh" "$TREERL_7B_BUILD"
+if [[ $phase == pilot ]]; then
+  patch -s -f -F0 -p1 -d "$TREERL_7B_BUILD" <"$q/patches/timing.patch"
+  cp "$q/training/pilot.py" "$TREERL_7B_BUILD/openrlhf/pilot.py"
+fi
 python "$q/training/h200.py" stage "$out" "$profile"
 if [[ $phase == full ]]; then
   for f in model.sha256 inputs.sha256 packages.txt gpu; do
@@ -96,6 +107,9 @@ gpu=$(cat "$out/provenance/gpu")
 export WANDB_GROUP="$model-TreeRL-$gpu"
 python -c 'from deepspeed.ops.op_builder import FusedAdamBuilder; FusedAdamBuilder().load()'
 "$q/training/train-7b.sh" "$profile-8k" tree "$seed" "$out"
+if [[ $phase == pilot ]]; then
+  python "$q/training/pilot.py" report "$out"
+fi
 PYTHONPATH=$TREERL_7B_BUILD python "$q/training/h200.py" verify "$out" "$updates"
 printf '%s\n' "$commit" >"$out/success"
 echo "Verified $updates TreeRL updates in $out"

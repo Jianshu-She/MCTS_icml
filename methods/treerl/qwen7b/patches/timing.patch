@@ -1,0 +1,22 @@
+--- a/openrlhf/trainer/reinforce_trainer.py
++++ b/openrlhf/trainer/reinforce_trainer.py
+@@ -178,2 +178,4 @@
+         update_timesteps = args.rollout_batch_size // (self.strategy.world_size * self.micro_rollout_batch_size)
++        from openrlhf.pilot import PilotClock
++        timer = PilotClock(args.save_path) if self.strategy.is_rank_0() else None
+         global_step = 1
+@@ -251,2 +253,4 @@
+                 if global_step % update_timesteps == 0:
++                    if timer:
++                        timer.rollout_done()
+                     torch.cuda.empty_cache()
+@@ -259,4 +263,8 @@
+                     # logs/checkpoints
++                    if timer:
++                        timer.update_done(global_step // update_timesteps, status)
+                     self.save_logs_and_checkpoints(args, global_step // update_timesteps, pbar, status)
++                    if timer:
++                        timer.logged(global_step // update_timesteps, args.save_steps)
+-
++
+                     if (
