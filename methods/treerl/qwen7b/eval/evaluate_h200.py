@@ -187,12 +187,12 @@ def main(mode, out, dest, step, limit, profile, seed, train):
     if limit not in (2, 500) or len(rows) != 500 or len({q["unique_id"] for q in rows}) != 500:
         raise ValueError("Expected MATH500")
     rows = rows[:limit]
-    sampler = {"temperature": 1.2, "top_p": 0.95, "min_p": {"m7i": 0.05, "r1": 0.0}[profile]}
+    base = {"m7i": "Qwen2.5-7B-Instruct", "r1": "DeepSeek-R1-Distill-Qwen-7B", "q14": "Qwen2.5-14B-Instruct"}[profile]
+    sampler = {"temperature": 1.2, "top_p": 0.95, "min_p": 0.05 if profile == "m7i" else 0.0}
     if mode in MODES:
         return generate(mode, model, rows, sampler, dest)
     if mode != "report":
         raise ValueError(mode)
-    base = {"m7i": "Qwen2.5-7B-Instruct", "r1": "DeepSeek-R1-Distill-Qwen-7B"}[profile]
     gpu = (out / "provenance/gpu").read_text().strip()
     digest = hashlib.sha256()
     for file in sorted(model.glob("*.safetensors")):

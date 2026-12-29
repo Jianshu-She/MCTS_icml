@@ -1,4 +1,4 @@
-"""CPU contract tests for the 7B copy of the trainer. No imports from Ray or CUDA."""
+"""CPU contract tests for the private trainer. No imports from Ray or CUDA."""
 
 import argparse
 import ast
@@ -64,12 +64,22 @@ class RecipeTest(unittest.TestCase):
         self.assertTrue(args.adam_offload and args.gradient_checkpointing and args.save_ckpt)
         self.assertEqual((args.stop_after_updates, args.save_steps, args.generate_max_len), (3, 3, 8192))
         self.assertEqual((args.zero_stage, args.train_batch_size, args.num_trace_per_sample), (2, 480, 30))
-        for variant in ("m7i-8k", "r1-8k"):
+        for variant in ("m7i-8k", "r1-8k", "q14-8k"):
             pilot = vars(self.launch(variant, pilot=True))
             full = vars(self.launch(variant))
             self.assertEqual(pilot["stop_after_updates"], 3)
             self.assertEqual(pilot["save_steps"], 3)
             self.assertEqual({k for k in full if full[k] != pilot[k]}, {"stop_after_updates", "save_steps"})
+
+    def test_q14_training(self):
+        for steps in (100, 340):
+            full = vars(self.launch("q14-8k", steps))
+            smoke = vars(self.launch("q14-8k", steps, smoke=True))
+            self.assertEqual({k for k in full if full[k] != smoke[k]}, {"stop_after_updates", "save_steps"})
+            self.assertEqual((smoke["stop_after_updates"], smoke["save_steps"]), (2, 2))
+            self.assertEqual((full["stop_after_updates"], full["save_steps"]), (steps, 10))
+            self.assertEqual((full["init_kl_coef"], full["min_p"], full["generate_max_len"]), (1e-4, 0, 8192))
+            self.assertTrue(full["adam_offload"] and full["save_ckpt"] and full["use_wandb"])
 
     def test_schedule(self):
         for steps, episodes in [(100, 1), (340, 4)]:

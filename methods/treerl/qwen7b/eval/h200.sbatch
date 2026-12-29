@@ -19,7 +19,11 @@ seed=$3
 train=$4
 commit=$5
 gate=$6
-[[ $profile == m7i || $profile == r1 ]]
+case "$profile" in
+  q14) size=14b ;;
+  m7i | r1) size=7b ;;
+  *) exit 2 ;;
+esac
 [[ $steps == 100 || $steps == 340 ]]
 [[ $train =~ ^[0-9]+$ && $seed =~ ^[0-9]+$ && $commit == "$(git rev-parse HEAD)" ]]
 changes=$(git status --porcelain -- methods/treerl common scripts)
@@ -28,7 +32,7 @@ unset MCTS_ENV_FILE OUTPUT_ROOT WANDB_ENTITY WANDB_PROJECT
 unset WANDB_RUN_ID WANDB_RESUME WANDB_NAME WANDB_TAGS WANDB_RUN_GROUP WANDB_JOB_TYPE
 source scripts/load-env.sh
 : "${WANDB_PROJECT:?Set WANDB_PROJECT in .env}" "${OUTPUT_ROOT:?Set OUTPUT_ROOT in .env}"
-out=$OUTPUT_ROOT/treerl/tree7b-$profile-8k-$steps-seed$seed-full-$train
+out=$OUTPUT_ROOT/treerl/tree$size-$profile-8k-$steps-seed$seed-full-$train
 [[ $(cat "$out/success") == "$commit" && $(cat "$out/provenance/commit") == "$commit" ]]
 project=$PWD/methods/treerl
 q=$project/qwen7b

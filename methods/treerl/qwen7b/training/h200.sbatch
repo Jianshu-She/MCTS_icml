@@ -18,16 +18,15 @@ profile=${1:?r1, m7i or q14}
 shift
 size=7b
 case "$profile" in
-  q14) [[ $1 == pilot ]] || exit 2; model=Qwen2.5-14B-Instruct; size=14b ;;
+  q14) model=Qwen2.5-14B-Instruct; size=14b ;;
   r1) model=DeepSeek-R1-Distill-Qwen-7B ;;
   m7i) model=Qwen2.5-7B-Instruct ;;
   *) exit 2 ;;
 esac
-phase=${1:?smoke, full or pilot}
+phase=${1:?smoke, full, pair or pilot}
 export H200_UPDATES=${2:?schedule}
 seed=${3:?seed}
 commit=${4:?commit}
-[[ $phase == smoke || $phase == full || $phase == pilot ]]
 [[ $H200_UPDATES == 100 || $H200_UPDATES == 340 ]]
 [[ $seed =~ ^[0-9]+$ && $commit == "$(git rev-parse HEAD)" ]]
 changes=$(git status --porcelain -- methods/treerl common scripts)
@@ -35,6 +34,14 @@ changes=$(git status --porcelain -- methods/treerl common scripts)
   echo "Dirty training checkout" >&2
   exit 1
 }
+if [[ $phase == pair ]]; then
+  [[ $profile == q14 ]]
+  # Run both stages in this job. Each has a fresh environment and its own W&B run.
+  script=$PWD/methods/treerl/qwen7b/training/h200.sbatch
+  bash "$script" "$profile" smoke "$H200_UPDATES" "$seed" "$commit"
+  exec bash "$script" "$profile" full "$H200_UPDATES" "$seed" "$commit" "${SLURM_JOB_ID:?}"
+fi
+[[ $phase == smoke || $phase == full || $phase == pilot ]]
 unset MCTS_ENV_FILE OUTPUT_ROOT WANDB_ENTITY WANDB_PROJECT HF_BUCKET TREERL_CHECKPOINT_HOOK
 unset RESUME_STEP RESUME_DIR INIT_FROM_UPDATE RAY_ADDRESS RAY_TEMP VIRTUAL_ENV UV_PROJECT_ENVIRONMENT
 unset PYTHONPATH WANDB_RUN_ID WANDB_RESUME WANDB_NAME WANDB_TAGS

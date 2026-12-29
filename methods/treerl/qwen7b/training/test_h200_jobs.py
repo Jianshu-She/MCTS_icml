@@ -55,7 +55,7 @@ class SubmissionTest(unittest.TestCase):
 
     def test_single_pilot(self):
         args = ("q14", "pilot", "100", "45", "40")
-        self.launch("q14", "pair", ok=False)
+        self.launch("q14", "pair", "100", "45", "40", ok=False)
         self.launch("q14", "full", ok=False)
         self.launch("r1", "pilot", "100", "45", "nan", "--submit", ok=False)
         self.launch(*args, "--typo", ok=False)
@@ -65,6 +65,60 @@ class SubmissionTest(unittest.TestCase):
         (pilot,) = self.calls.read_text().splitlines()
         self.assertIn("--time=73 --mem=512G --no-requeue", pilot)
         self.assertTrue(pilot.endswith(f"q14 pilot 100 45 {COMMIT} 40 73"))
+
+    def test_q14_shared_limit(self):
+        self.launch("q14", "pair", "100", "45")
+        (pair,) = self.calls.read_text().splitlines()
+        self.assertIn("--time=08:00:00 --mem=512G --no-requeue", pair)
+        self.assertTrue(pair.endswith(f"h200.sbatch q14 pair 100 45 {COMMIT}"))
+        path = self.root / "out/treerl/tree14b-q14-8k-340-seed45-smoke-101"
+        path.mkdir(parents=True)
+        (path / "smoke-eval.json").write_text("{}")
+        (path / "success").write_text(COMMIT)
+        self.launch("q14", "full", "100", "45", "101", ok=False)
+        self.launch("q14", "full", "340", "45", "101")
+        _, full = self.calls.read_text().splitlines()
+        self.assertIn("--time=08:00:00 --mem=512G --no-requeue", full)
+        self.assertTrue(full.endswith(f"q14 full 340 45 {COMMIT} 101"))
+
+    def test_q14_deferred_eval(self):
+        args = ("q14", "eval", "100", "45", "101")
+        out = self.root / "out/treerl/tree14b-q14-8k-100-seed45-full-101"
+        for step in range(20, 101, 20):
+            folder = out / f"ckpt/_actor_global_step{step}"
+            folder.mkdir(parents=True)
+            (folder / "checkpoint_complete.json").write_text("{}")
+        self.launch(*args, ok=False)
+        self.assertFalse(self.calls.exists())
+        (out / "success").write_text(COMMIT)
+        self.launch(*args)
+        smoke, full = self.calls.read_text().splitlines()
+        self.assertIn("eval/h200.sbatch q14 100 45 101", smoke)
+        self.assertIn("--array=20-100:20%1", full)
+        self.assertIn("--dependency=afterok:101", full)
+
+    def test_q14_smoke_gates_training_inside_job(self):
+        # Replace only the inner Bash invocations, so the real batch script drives the phases.
+        self.mock_command("bash", 'echo "$*" >> phases\nif [[ $3 == smoke ]]; then exit "$SMOKE_EXIT"; fi')
+        for code in (35, 0):
+            job = subprocess.run(
+                ["/bin/bash", TRAINING / "h200.sbatch", "q14", "pair", "100", "45", COMMIT],
+                env={
+                    "PATH": f"{self.root}:/usr/bin:/bin",
+                    "SLURM_SUBMIT_DIR": str(self.repo),
+                    "SLURM_JOB_ID": "101",
+                    "SMOKE_EXIT": str(code),
+                },
+                check=False,
+            )
+            self.assertEqual(job.returncode, code)
+            phases = self.repo / "phases"
+            calls = phases.read_text().splitlines()
+            self.assertEqual(len(calls), 1 if code else 2)
+            self.assertTrue(calls[0].endswith(f"q14 smoke 100 45 {COMMIT}"))
+            if not code:
+                self.assertTrue(calls[1].endswith(f"q14 full 100 45 {COMMIT} 101"))
+            phases.unlink()
 
     def test_dependency(self):
         self.assertEqual(self.launch("r1", "pair", "100", "45"), "Smoke job 101\nTraining job 102\n")

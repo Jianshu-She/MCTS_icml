@@ -6,8 +6,8 @@ profile=${1:-}
 mode=${2:-smoke}
 case "$profile" in
   m7i | r1) size=7b ;;
-  q14) [[ $mode == pilot ]] || { echo "q14 is timing-only" >&2; exit 2; }; size=14b ;;
-  *) echo "Choose r1, m7i or q14 (pilot only)" >&2; exit 2 ;;
+  q14) size=14b ;;
+  *) echo "Choose q14, r1 or m7i" >&2; exit 2 ;;
 esac
 steps=${3:-100}
 seed=${4:-45}
@@ -17,6 +17,11 @@ case $steps in
   340) wall=7-00:00:00 ;;
   *) echo "Choose 100 (draft) or 340 (TreeRL Figure 6)" >&2; exit 2 ;;
 esac
+mem=256G
+if [[ $profile == q14 ]]; then
+  wall=08:00:00
+  mem=512G
+fi
 [[ $seed =~ ^(0|[1-9][0-9]{0,9})$ && $seed -le 4294967294 ]] || { echo "Invalid seed" >&2; exit 2; }
 if [[ $mode == pilot ]]; then
   [[ $steps == 100 && $# -le 6 ]] || { echo "Pilot uses the 100-update schedule" >&2; exit 2; }
@@ -40,12 +45,13 @@ source scripts/load-env.sh
 changes=$(git status --porcelain -- methods/treerl scripts common)
 [[ -z $changes ]] || { echo "Dirty checkout" >&2; exit 1; }
 commit=$(git rev-parse HEAD)
-name=t7b-$profile-$steps-$seed-${commit:0:8}
+prefix=tree$size-$profile-8k-$steps-seed$seed
+name=t$size-$profile-$steps-$seed-${commit:0:8}
 if [[ $mode == pilot ]]; then name=timing-$profile-$seed-${commit:0:8}; fi
 if [[ $mode == eval ]]; then
   train=${5:?Pass the completed full training job ID}
   [[ $train =~ ^[0-9]+$ ]] || exit 2
-  name=t7b-eval-$train
+  name=t$size-eval-$train
 fi
 queued=$(squeue --noheader --me --name="$name,$name-test" --format=%i)
 [[ -z $queued ]] || { echo "Already queued or running: $queued" >&2; exit 1; }
@@ -57,18 +63,16 @@ submit() {
   echo "$id"
 }
 
-options=(--job-name="$name" --time="$wall")
+options=(--job-name="$name" --time="$wall" --mem="$mem" --no-requeue)
 case $mode in
   pilot)
-    mem=256G
-    if [[ $profile == q14 ]]; then mem=512G; fi
     id=$(submit --job-name="$name" --time="$minutes" --mem="$mem" --no-requeue "$job" "$profile" pilot "$steps" "$seed" "$commit" "$rate" "$minutes")
     echo "Timing job $id"
-    echo "Report: $OUTPUT_ROOT/treerl/tree$size-$profile-8k-$steps-seed$seed-pilot-$id/timing.json"
+    echo "Report: $OUTPUT_ROOT/treerl/$prefix-pilot-$id/timing.json"
     exit 0
     ;;
   eval)
-    out=$OUTPUT_ROOT/treerl/tree7b-$profile-8k-$steps-seed$seed-full-$train
+    out=$OUTPUT_ROOT/treerl/$prefix-full-$train
     [[ -s $out/success && $(cat "$out/success") == "$commit" ]] || {
       echo "Need a completed training run with the same profile, schedule, seed and commit" >&2
       exit 1
@@ -89,7 +93,15 @@ case $mode in
     exit 0
     ;;
   smoke | pair)
-    smoke=$(submit --job-name="$name-test" "$job" "$profile" smoke "$steps" "$seed" "$commit")
+    if [[ $profile == q14 && $mode == pair ]]; then
+      # One allocation for both phases, so even a cold start counts toward the eight hours.
+      [[ $# -le 4 ]] || { echo "Usage: $0 q14 pair [100|340] [seed]" >&2; exit 2; }
+      full=$(submit "${options[@]}" "$job" "$profile" pair "$steps" "$seed" "$commit")
+      echo "Training job $full (includes smoke test, $wall total)"
+      echo "Training output: $OUTPUT_ROOT/treerl/$prefix-full-$full"
+      exit 0
+    fi
+    smoke=$(submit --job-name="$name-test" --time=03:00:00 --mem="$mem" "$job" "$profile" smoke "$steps" "$seed" "$commit")
     echo "Smoke job $smoke"
     [[ $mode == pair ]] || exit 0
     options+=(--dependency="afterok:$smoke" --kill-on-invalid-dep=yes)
@@ -97,7 +109,7 @@ case $mode in
   full)
     smoke=${5:?Pass the successful smoke job ID}
     [[ $smoke =~ ^[0-9]+$ ]] || exit 2
-    prior=${OUTPUT_ROOT:?}/treerl/tree7b-$profile-8k-$steps-seed$seed-smoke-$smoke
+    prior=${OUTPUT_ROOT:?}/treerl/$prefix-smoke-$smoke
     [[ -s $prior/smoke-eval.json && $(cat "$prior/success") == "$commit" ]] || {
       echo "Need a successful smoke for this checkout, schedule and seed" >&2
       exit 1
