@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Train one arm of the 7B one-to-one comparison on 4 GPUs (actor + reference colocated on 2 GPUs, 2 vLLM engines).
-#   qwen7b/training/train-7b.sh <m7i|m7p|lr5> <tree|chain> <seed> [output_dir]
+#   qwen7b/training/train-7b.sh <m7i|m7i-8k|m7p|lr5> <tree|chain> <seed> [output_dir]
 # Run qwen7b/setup_code.sh once first. Environment:
 #   BASE_MODEL  Qwen2.5-7B-Instruct with the Qwen2.5-Math system prompt (build it with build_mathsys_view.py)
 #   GPUS        4 GPU ids (default 0,1,2,3)
@@ -8,6 +8,7 @@
 #               RESUME_STEP/RESUME_DIR)
 # Variants (everything else is shared; checkpoints every 10 updates):
 #   m7i : T 1.2, top-p 0.95, min-p 0.05, capped-path credit 0,  LR 1.5e-6,  60 updates
+#   m7i-8k : m7i with 8192 response tokens and a paper-length schedule (see H200.md)
 #   m7p : T 1.2, top-p 0.95, min-p 0,    capped-path credit -1, LR 1.5e-6,  60 updates
 #   lr5 : T 1.2, top-p 0.95, min-p 0,    capped-path credit -1, LR 5e-6,   100 updates
 # Arms: tree = EPTree M6/N2/L1/T2, 30 paths per prompt, state-value credit (480 samples per update);
@@ -18,16 +19,49 @@ VARIANT=$1
 METHOD=$2
 SEED=$3
 Q=$(cd "$(dirname "$0")/.." && pwd)
-OUT=$(realpath -m "${4:-$Q/outputs/$VARIANT/seed${SEED}_${METHOD}}")
+OUT=${4:-$Q/outputs/$VARIANT/seed${SEED}_${METHOD}}
+mkdir -p "$OUT"
+OUT=$(cd "$OUT" && pwd)
 : "${BASE_MODEL:?set BASE_MODEL to the Qwen2.5-7B-Instruct-mathsys directory}"
 GPUS=${GPUS:-0,1,2,3}
+BUILD=${TREERL_7B_BUILD:-$Q/build}
+RESPONSE=2048
+EPISODES=1
+SAVE_STEPS=10
+if [[ $VARIANT == m7i-8k && $METHOD != tree ]]; then
+  echo "The 8K H200 recipe is tree-only" >&2
+  exit 2
+fi
 
 case $VARIANT in
-  m7i)
+  m7i | m7i-8k)
     MINP=0.05
     INVALID=0
     LR=1.5e-6
     UPDATES=60
+    if [[ $VARIANT == m7i-8k ]]; then
+      RESPONSE=8192
+      case ${H200_UPDATES:?Run through the H200 launcher} in
+        100) EPISODES=1 ;;
+        340) EPISODES=4 ;;
+        *) echo "Unsupported H200 schedule" >&2; exit 2 ;;
+      esac
+      UPDATES=$H200_UPDATES
+      if [[ ${TREERL_SMOKE:-0} == 1 ]]; then
+        UPDATES=2
+        SAVE_STEPS=2
+      fi
+      run_name=${OUT##*/}
+      LOGGING=(
+        --branch_trace_dir "$OUT/calibration"
+        --use_wandb true --wandb_project "${WANDB_PROJECT:?}"
+        --wandb_group "${WANDB_GROUP:?}" --wandb_run_name "training-$run_name"
+        --wandb_id "$run_name"
+      )
+      if [[ -n ${WANDB_ENTITY:-} ]]; then
+        LOGGING+=(--wandb_org "$WANDB_ENTITY")
+      fi
+    fi
     ;;
   m7p)
     MINP=0.0
@@ -42,7 +76,7 @@ case $VARIANT in
     UPDATES=100
     ;;
   *)
-    echo "variant must be m7i, m7p or lr5" >&2
+    echo "variant must be m7i, m7i-8k, m7p or lr5" >&2
     exit 2
     ;;
 esac
@@ -82,16 +116,16 @@ case $METHOD in
     ;;
 esac
 
-DSF=()
+DSF=(--save_steps "$SAVE_STEPS")
 if [ "${SAVE_DS:-0}" = 1 ]; then
-  DSF=(
+  DSF+=(
     --save_ckpt
     --max_ckpt_num 1
     --max_ckpt_mem 1000000
   )
 fi
 
-if [ ! -d "$Q/build/openrlhf" ]; then
+if [ ! -d "$BUILD/openrlhf" ]; then
   echo "run qwen7b/setup_code.sh first" >&2
   exit 2
 fi
@@ -120,11 +154,11 @@ ARGS=(
   --generation_batch_size 32
   --inference_batch_size 1
   --rollout_batch_size 16
-  --num_episodes 1
+  --num_episodes "$EPISODES"
   --max_epochs 1
   --max_samples 1600
   --prompt_max_len 1024
-  --generate_max_len 2048
+  --generate_max_len "$RESPONSE"
 
   # Optimization
   --zero_stage 2
@@ -159,14 +193,15 @@ ARGS=(
   # Task, checkpoints and run length
   --task_type qwen-math-reinforce
   --training_type math
-  --save_steps 10
   --stop_after_updates "$UPDATES"
   --seed "$SEED"
 )
+if [[ $VARIANT == m7i-8k ]]; then
+  ARGS+=("${LOGGING[@]}")
+fi
 
-mkdir -p "$OUT"
-cd "$Q/build"
-export PYTHONPATH=$Q/build${PYTHONPATH:+:$PYTHONPATH}
+cd "$BUILD"
+export PYTHONPATH=$BUILD${PYTHONPATH:+:$PYTHONPATH}
 export VLLM_USE_V1=0 TOKENIZERS_PARALLELISM=false OMP_NUM_THREADS=4 PYTHONUNBUFFERED=1
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True NUM_GPUS=4
 unset RAY_ADDRESS

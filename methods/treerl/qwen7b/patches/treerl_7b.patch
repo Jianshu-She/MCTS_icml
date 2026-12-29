@@ -125,20 +125,45 @@ diff --git a/openrlhf/trainer/ray/reinforce_actor.py b/openrlhf/trainer/ray/rein
  
          if ema_model:
              ema_model._offload = True
-@@ -376,6 +384,9 @@
-             b_mean = args.b_mean,
-         )
- 
-+        if int(os.environ.get("RESUME_STEP", "0")) > 0:  # push the restored weights to vLLM before generating
-+            trainer._broadcast_to_vllm()
-+            torch.distributed.barrier()
-         trainer.fit(self.prompts_dataloader, self.pretrain_dataloader, args)
- 
-     def save_model(self):
+@@ -379,6 +387,10 @@
+         try:
++            if int(os.environ.get("RESUME_STEP", "0")) > 0:
++                trainer._broadcast_to_vllm()
++                torch.distributed.barrier()
+             trainer.fit(self.prompts_dataloader, self.pretrain_dataloader, args)
+         except Exception:
+             if trainer._wandb is not None:
++                trainer._wandb.alert(title="TreeRL 7B training failed", text="Check the training log.")
+                 trainer._wandb.finish(exit_code=1)
+             raise
+diff --git a/openrlhf/trainer/ray/vllm_engine.py b/openrlhf/trainer/ray/vllm_engine.py
+--- a/openrlhf/trainer/ray/vllm_engine.py
++++ b/openrlhf/trainer/ray/vllm_engine.py
+@@ -94,5 +94,6 @@
+     pretrain: str,
+     seed: int,
++    max_model_len: int = 4096,
+     enable_prefix_caching: bool = False):
+     vllm_engines = []
+     for _ in range(num_engines):
+@@ -124,5 +125,5 @@
+                 # gpu_memory_utilization=0.85,
+                 seed=int(seed) + _,
+-                max_model_len=4096,
++                max_model_len=max_model_len,
+                 enable_prefix_caching=enable_prefix_caching,
+                 # enforce_eager=True
 diff --git a/openrlhf/trainer/reinforce_trainer.py b/openrlhf/trainer/reinforce_trainer.py
 --- a/openrlhf/trainer/reinforce_trainer.py
 +++ b/openrlhf/trainer/reinforce_trainer.py
-@@ -178,9 +178,11 @@
+@@ -139,5 +139,5 @@
+             self._wandb = wandb
+             # wandb.login(key=strategy.args.use_wandb)
+-            if not wandb.api.api_key:
++            if os.environ.get("WANDB_MODE") != "offline" and not wandb.api.api_key:
+                 wandb.login(key=strategy.args.use_wandb)
+             if not strategy.args.wandb_group:
+@@ -186,9 +186,11 @@
  
          # self.strategy.copy_model_weight(self.initial_model, self.actor)
          
@@ -152,24 +177,18 @@ diff --git a/openrlhf/trainer/reinforce_trainer.py b/openrlhf/trainer/reinforce_
              past_steps = int(args.pretrain.split("_actor_global_step")[-1])
              print("*" * 20)
              print("past_steps: ", past_steps)
-@@ -492,7 +494,7 @@
+@@ -512,4 +514,11 @@
                      json.dump({"status": "complete", "global_step": global_step}, stream)
                      stream.write("\n")
- 
--        if self.strategy.args.save_ckpt:
-+        if self.strategy.args.save_ckpt and global_step % args.save_steps == 0:  # 2026-12-13: was unconditional (tag undefined off save steps)
-             os.makedirs(os.path.join(args.ckpt_path, f"_actor_ckpt_{tag}"), exist_ok=True)
-             self.strategy.save_ckpt(
-                 self.actor.model, 
-@@ -501,3 +503,8 @@
-                 max_num=args.max_ckpt_num, 
-                 max_mem=args.max_ckpt_mem
-             )
-+            if self.strategy.is_rank_0():  # keep only the newest optimizer checkpoint (storage quota)
-+                import glob, shutil
-+                for _d in glob.glob(os.path.join(args.ckpt_path, "_actor_ckpt_global_step*")):
-+                    if int(_d.rsplit("global_step", 1)[1]) < global_step:
-+                        shutil.rmtree(_d, ignore_errors=True)
++                if args.save_ckpt:
++                    # Preserve every HF export, but only the latest optimizer state.
++                    import glob, shutil
++                    for directory in glob.glob(os.path.join(args.ckpt_path, "_actor_ckpt_global_step*")):
++                        step = directory.rsplit("global_step", 1)[1]
++                        if step.isdigit() and int(step) < global_step:
++                            shutil.rmtree(directory)
+                 # Submit only after the checkpoint marker has been closed. A scheduler
+                 # failure must not discard the remaining training updates.
 diff --git a/openrlhf/utils/deepspeed_utils.py b/openrlhf/utils/deepspeed_utils.py
 --- a/openrlhf/utils/deepspeed_utils.py
 +++ b/openrlhf/utils/deepspeed_utils.py
@@ -262,7 +281,13 @@ diff --git a/training/train_reinforce_ray.py b/training/train_reinforce_ray.py
      )
  
      # multiple reward models
-@@ -182,6 +194,12 @@
+@@ -147,4 +159,5 @@
+     if args.vllm_num_engines is not None:
+         vllm_engines = create_vllm_engines(
+             args.vllm_num_engines, args.vllm_tensor_parallel_size, args.pretrain, args.seed,
++            max_model_len=max(4096, args.prompt_max_len + args.generate_max_len),
+         )
+@@ -182,6 +195,12 @@
          default=False,
          help="whether to colocate reference and reward model, if true, they will share same gpus.",
      )
@@ -275,7 +300,7 @@ diff --git a/training/train_reinforce_ray.py b/training/train_reinforce_ray.py
  
      parser.add_argument("--actor_num_nodes", type=int, default=1, help="number of nodes for actor")
      parser.add_argument("--actor_num_gpus_per_node", type=int, default=1, help="number of gpus per node for actor")
-@@ -237,6 +255,8 @@
+@@ -237,6 +256,8 @@
      parser.add_argument("--load_checkpoint", action="store_true", default=False)
      parser.add_argument("--top_p", type=float, default=1.0)
      parser.add_argument("--min_p", type=float, default=0)

@@ -5,11 +5,17 @@
 set -euo pipefail
 Q=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(dirname "$Q")
-OUT=$Q/build
-rm -rf "$OUT"
+if [[ $# == 0 ]]; then
+  OUT=$Q/build
+  rm -rf "$OUT"
+else
+  # Never replace another job's build.
+  OUT=$1
+  mkdir "$OUT"
+fi
 mkdir -p "$OUT/training"
 cp -R "$ROOT/openrlhf" "$ROOT/configs" "$OUT/"
 cp "$ROOT/training/train_reinforce_ray.py" "$OUT/training/"
-patch -s -p1 -d "$OUT" <"$Q/patches/treerl_7b.patch"
+patch -s -f -F0 -p1 -d "$OUT" <"$Q/patches/treerl_7b.patch"
 cp "$OUT/training/train_reinforce_ray.py" "$OUT/train_reinforce_ray.py"
 echo "7B code ready in $OUT"
