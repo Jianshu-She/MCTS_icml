@@ -42,7 +42,7 @@ def fork_order(seed, tree, slot):
 def decode(mode, seed, prompt, engine, encode, submit_search, *, order=fork_order):
     """Submit (path, seed) to engine. step() returns finished (key, text, token IDs) triples.
 
-    submit_search returns a Future for the formatted passages. Only the original
+    submit_search takes a list of queries and returns a Future of passage strings. Only the original
     trajectories are eligible fork sites, even when children finish first.
     """
     if mode not in ("batch", "stream"):
@@ -98,6 +98,7 @@ def decode(mode, seed, prompt, engine, encode, submit_search, *, order=fork_orde
             wait(waiting, return_when=FIRST_COMPLETED)
 
         if mode == "stream" or not active:
+            requests = []
             for path, text, ids in finished:
                 match = ACTION.search(text)
                 action, content = (match[1], match[2].strip()) if match else (None, "")
@@ -109,16 +110,20 @@ def decode(mode, seed, prompt, engine, encode, submit_search, *, order=fork_orde
                 path = replace(path, ids=path.ids + tuple(ids))
                 if action == "search":
                     searches += 1
-                    waiting.setdefault(submit_search(content), []).append(path)
+                    requests.append((path, content))
                 else:
                     invalid += 1
                     advance(path, INVALID)
+            if requests:
+                future = submit_search([query for _, query in requests])
+                waiting.setdefault(future, []).append([path for path, _ in requests])
             finished.clear()
 
         for future in list(waiting):
             if future.done():
-                for path in waiting.pop(future):
-                    advance(path, f"\n\n<information>{future.result().strip()}</information>\n\n")
+                for paths in waiting.pop(future):
+                    for path, docs in zip(paths, future.result(), strict=True):
+                        advance(path, f"\n\n<information>{docs.strip()}</information>\n\n")
 
         if mode == "batch" and not expanded and len(answers) == ROOTS:
             for tree in range(ROOTS):

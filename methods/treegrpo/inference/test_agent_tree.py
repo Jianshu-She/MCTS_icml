@@ -31,9 +31,9 @@ class Engine:
         return [(key, text, [98])]
 
 
-def lookup(query):
+def lookup(queries):
     future = Future()
-    future.set_result("passages " + query)
+    future.set_result(["passages " + q for q in queries])
     return future
 
 
@@ -101,7 +101,7 @@ class TestAgentTree(unittest.TestCase):
             def step(self):
                 results = super().step()
                 if len(futures) == 1 and self.history[-1] == ("end", (1, 0, 0)):
-                    futures[0].set_result("first")
+                    futures[0].set_result(["first"])
                 return results
 
         futures = []
@@ -110,7 +110,7 @@ class TestAgentTree(unittest.TestCase):
             f = Future()
             futures.append(f)
             if len(futures) == 2:
-                f.set_result("second")
+                f.set_result(["second"])
             return f
 
         engine = Delayed([1, 1])
@@ -122,7 +122,17 @@ class TestAgentTree(unittest.TestCase):
                 self.assertIn(expected, bytes(ids))
 
     def test_shared_future_preserves_all_waiters(self):
-        shared = lookup("same")
-        result = decode("batch", 7, [65], Engine([1, 1]), str.encode, lambda _: shared)
+        shared = lookup(["same"])
+        result = decode("stream", 7, [65], Engine([1, 1]), str.encode, lambda _: shared)
         self.assertEqual(result["searches"], 2)
         self.assertEqual(result["eligible"], [2, 2])
+
+    def test_batch_groups_queries(self):
+        calls = []
+
+        def submit(queries):
+            calls.append(queries)
+            return lookup(queries)
+
+        decode("batch", 3, [65], Engine([1, 2]), str.encode, submit)
+        self.assertEqual(calls, [["x", "x"], ["x"]])
