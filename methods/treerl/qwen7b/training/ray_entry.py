@@ -19,6 +19,8 @@ KEEP = (
     "RESUME_DIR",
     "INIT_FROM_UPDATE",
     "PYTORCH_CUDA_ALLOC_CONF",
+    "PILOT_START",
+    "PILOT_JOB_RATE",
 )
 ray.init(
     address="local",

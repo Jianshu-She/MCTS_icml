@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -27,6 +28,7 @@ class SubmissionTest(unittest.TestCase):
         (self.repo / "scripts").symlink_to(REPO / "scripts")
         (self.repo / ".env").write_text(f"OUTPUT_ROOT={self.root}/out\nWANDB_PROJECT=test\n")
         self.calls = self.repo / "submissions"
+        (self.root / "python3").symlink_to(sys.executable)
         self.mock_command("git", f"if [[ $1 == rev-parse ]]; then echo {COMMIT}; fi")
         self.mock_command("squeue", "exit 0")
         self.mock_command(
@@ -50,6 +52,19 @@ class SubmissionTest(unittest.TestCase):
         )
         self.assertEqual(result.returncode == 0, ok, result.stderr)
         return result.stdout
+
+    def test_single_pilot(self):
+        args = ("q14", "pilot", "100", "45", "40")
+        self.launch("q14", "pair", ok=False)
+        self.launch("q14", "full", ok=False)
+        self.launch("r1", "pilot", "100", "45", "nan", "--submit", ok=False)
+        self.launch(*args, "--typo", ok=False)
+        self.assertIn("Preview only", self.launch(*args))
+        self.assertFalse(self.calls.exists())
+        self.assertIn("tree14b-q14-8k-100-seed45-pilot-101", self.launch(*args, "--submit"))
+        (pilot,) = self.calls.read_text().splitlines()
+        self.assertIn("--time=73 --mem=512G --no-requeue", pilot)
+        self.assertTrue(pilot.endswith(f"q14 pilot 100 45 {COMMIT} 40 73"))
 
     def test_dependency(self):
         self.assertEqual(self.launch("r1", "pair", "100", "45"), "Smoke job 101\nTraining job 102\n")

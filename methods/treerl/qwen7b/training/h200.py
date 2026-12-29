@@ -1,4 +1,4 @@
-"""Stage the pinned 7B inputs and verify a completed H200 run on the compute node."""
+"""Stage pinned Qwen inputs and verify a completed H200 run on the compute node."""
 
 import hashlib
 import json
@@ -8,6 +8,22 @@ import sys
 from pathlib import Path
 
 Q = Path(__file__).resolve().parents[1]
+Q14 = "cf98f3b3bbb457ad9e2bb7baf9a0125b6b88caa8"
+Q14_FILES = {
+    "config.json": "0f2085dbbe2ee251bd6a6a0797d84a6ce34436044d629aa3cba793b43d311a9e",
+    "generation_config.json": "ea35dfb6fc5051b01114f9b995820d55dab01ed33ee490f6378b442af82c09f9",
+    "model-00001-of-00008.safetensors": "b477be7572f0ab3ae3cbba38d508cc33e70600b2045669c4ad848051c3432094",
+    "model-00002-of-00008.safetensors": "eb356aacae443e30f52712b1e98fadf206976365e2f5ee886321b0bb38c7cea8",
+    "model-00003-of-00008.safetensors": "cee9dbdf738ce61adb21c70ad5c5585747caaab6457c9ffc3bfa20d73127c2c6",
+    "model-00004-of-00008.safetensors": "b1201a6edcac8ef96a37040524fe37a5a84e446513ed40491e764a37302385fa",
+    "model-00005-of-00008.safetensors": "fbbda3cdee31895d0c57d617449af5579d219df34f3d63f7a23acbfe7fb0a647",
+    "model-00006-of-00008.safetensors": "f7ac652aa101717c97cfeccf5109985cca5b04529b57d3f4d2ec7a802266296b",
+    "model-00007-of-00008.safetensors": "e9115e615b575acb6e8b3a06524b32cbf7f680f07517125e4334f62c3f4acb0d",
+    "model-00008-of-00008.safetensors": "a77f603d8368749c19d3ac9cf2a300e476edcc794ea41af8e473ee12935eadb8",
+    "model.safetensors.index.json": "46627f7a9e851d9cede6a7a4c49999082148ced9c22d2b9cfaaa5ba8b65dc68f",
+    "tokenizer.json": "c0382117ea329cdf097041132f6d735924b697924d6f6fc3945713e96ce87539",
+    "tokenizer_config.json": "5b5d4f65d0acd3b2d56a35b56d374a36cbc1c8fa5cf3b3febbbfabf22f359583",
+}
 INSTRUCT = "a09a35458c702b33eeacc393d103063234e8bc28"
 MATH = "ef9926d75ab1d54532f6a30dd5e760355eb9aa4d"
 TOKENIZER = ["config.json", "tokenizer_config.json", "tokenizer.json"]
@@ -66,16 +82,23 @@ def stage(out, profile):
         raise ValueError(f"Expected four matching full H200s, got {names}")
     (out / "provenance/gpu").write_text(names.pop().removeprefix("NVIDIA ").replace(" ", "-") + "\n")
     with (out / "provenance/model.sha256").open("w") as log:
-        if profile == "r1":
-            base = snapshot("deepseek-ai/DeepSeek-R1-Distill-Qwen-7B", R1, R1_FILES, "R1_7B", log)
-            (out / "base").mkdir()
-            for name in R1_FILES:
-                (out / "base" / name).symlink_to(base / name)
+        # Actor selects Qwen's SDPA loader from the model path, including for R1-Distill.
+        view = out / "Qwen-base"
+        if profile in ("r1", "q14"):
+            if profile == "q14":
+                files = Q14_FILES
+                base = snapshot("Qwen/Qwen2.5-14B-Instruct", Q14, files, "QWEN14B_INSTRUCT", log)
+            else:
+                files = R1_FILES
+                base = snapshot("deepseek-ai/DeepSeek-R1-Distill-Qwen-7B", R1, files, "R1_7B", log)
+            view.mkdir()
+            for name in files:
+                (view / name).symlink_to(base / name)
         elif profile == "m7i":
             base = snapshot("Qwen/Qwen2.5-7B-Instruct", INSTRUCT, INSTRUCT_FILES, "QWEN7B_INSTRUCT", log)
             math = snapshot("Qwen/Qwen2.5-Math-7B-Instruct", MATH, MATH_FILES, "QWEN_MATH7B_INSTRUCT", log)
             subprocess.run(
-                [sys.executable, Q / "training/build_mathsys_view.py", out / "base"],
+                [sys.executable, Q / "training/build_mathsys_view.py", view],
                 env=dict(os.environ, QWEN7B_INSTRUCT=str(base), QWEN_MATH7B_INSTRUCT=str(math)),
                 check=True,
             )
@@ -95,7 +118,7 @@ def check_export(folder, step=None):
     index = json.loads((folder / "model.safetensors.index.json").read_text())
     shards = set(index["weight_map"].values())
     if not shards or sum((folder / file).stat().st_size for file in shards) < index["metadata"]["total_size"]:
-        raise ValueError(f"Incomplete 7B export in {folder}")
+        raise ValueError(f"Incomplete sharded export in {folder}")
     for file in shards:
         expected = {key for key, shard in index["weight_map"].items() if shard == file}
         with safe_open(folder / file, framework="pt") as f:

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Train one arm of the 7B one-to-one comparison on 4 GPUs (actor + reference colocated on 2 GPUs, 2 vLLM engines).
-#   qwen7b/training/train-7b.sh <m7i|m7i-8k|r1-8k|m7p|lr5> <tree|chain> <seed> [output_dir]
+#   qwen7b/training/train-7b.sh <m7i|m7i-8k|r1-8k|q14-8k|m7p|lr5> <tree|chain> <seed> [output_dir]
 # Run qwen7b/setup_code.sh once first. Environment:
 #   BASE_MODEL  Qwen2.5-7B-Instruct with the Qwen2.5-Math system prompt (build it with build_mathsys_view.py)
 #   GPUS        4 GPU ids (default 0,1,2,3)
@@ -10,6 +10,7 @@
 #   m7i : T 1.2, top-p 0.95, min-p 0.05, capped-path credit 0,  LR 1.5e-6,  60 updates
 #   m7i-8k : m7i with 8192 response tokens and an explicit schedule (see H200.md)
 #   r1-8k : DeepSeek-R1-Distill-Qwen-7B, native template, no min-p filter, KL 1e-4
+#   q14-8k : Qwen2.5-14B-Instruct timing proxy only, CPU Adam offload
 #   m7p : T 1.2, top-p 0.95, min-p 0,    capped-path credit -1, LR 1.5e-6,  60 updates
 #   lr5 : T 1.2, top-p 0.95, min-p 0,    capped-path credit -1, LR 5e-6,   100 updates
 # Arms: tree = EPTree M6/N2/L1/T2, 30 paths per prompt, state-value credit (480 samples per update);
@@ -36,12 +37,12 @@ if [[ $VARIANT == *-8k && $METHOD != tree ]]; then
 fi
 
 case $VARIANT in
-  m7i | m7i-8k | r1-8k)
+  m7i | m7i-8k | r1-8k | q14-8k)
     MINP=0.05
     INVALID=0
     LR=1.5e-6
     UPDATES=60
-    if [[ $VARIANT == r1-8k ]]; then
+    if [[ $VARIANT == r1-8k || $VARIANT == q14-8k ]]; then
       MINP=0
       KL=1e-4
     fi
@@ -85,7 +86,7 @@ case $VARIANT in
     UPDATES=100
     ;;
   *)
-    echo "variant must be m7i, m7i-8k, r1-8k, m7p or lr5" >&2
+    echo "variant must be m7i, m7i-8k, r1-8k, q14-8k, m7p or lr5" >&2
     exit 2
     ;;
 esac
@@ -207,6 +208,10 @@ ARGS=(
 )
 if [[ $VARIANT == *-8k ]]; then
   ARGS+=("${LOGGING[@]}")
+fi
+if [[ $VARIANT == q14-8k ]]; then
+  [[ ${TREERL_PILOT:-0} == 1 ]] || { echo "q14 is timing-only" >&2; exit 2; }
+  ARGS+=(--adam_offload)
 fi
 
 cd "$BUILD"

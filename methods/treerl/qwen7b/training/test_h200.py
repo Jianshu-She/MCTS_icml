@@ -60,6 +60,10 @@ class RecipeTest(unittest.TestCase):
         return context["args"]
 
     def test_timing_recipe(self):
+        args = self.launch("q14-8k", pilot=True)
+        self.assertTrue(args.adam_offload and args.gradient_checkpointing and args.save_ckpt)
+        self.assertEqual((args.stop_after_updates, args.save_steps, args.generate_max_len), (3, 3, 8192))
+        self.assertEqual((args.zero_stage, args.train_batch_size, args.num_trace_per_sample), (2, 480, 30))
         for variant in ("m7i-8k", "r1-8k"):
             pilot = vars(self.launch(variant, pilot=True))
             full = vars(self.launch(variant))

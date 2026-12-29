@@ -3,8 +3,12 @@
 set -euo pipefail
 
 profile=${1:-}
-[[ $profile == m7i || $profile == r1 ]] || { echo "Choose r1 or m7i" >&2; exit 2; }
 mode=${2:-smoke}
+case "$profile" in
+  m7i | r1) size=7b ;;
+  q14) [[ $mode == pilot ]] || { echo "q14 is timing-only" >&2; exit 2; }; size=14b ;;
+  *) echo "Choose r1, m7i or q14 (pilot only)" >&2; exit 2 ;;
+esac
 steps=${3:-100}
 seed=${4:-45}
 job=methods/treerl/qwen7b/training/h200.sbatch
@@ -56,9 +60,11 @@ submit() {
 options=(--job-name="$name" --time="$wall")
 case $mode in
   pilot)
-    id=$(submit --job-name="$name" --time="$minutes" --no-requeue "$job" "$profile" pilot "$steps" "$seed" "$commit" "$rate" "$minutes")
+    mem=256G
+    if [[ $profile == q14 ]]; then mem=512G; fi
+    id=$(submit --job-name="$name" --time="$minutes" --mem="$mem" --no-requeue "$job" "$profile" pilot "$steps" "$seed" "$commit" "$rate" "$minutes")
     echo "Timing job $id"
-    echo "Report: $OUTPUT_ROOT/treerl/tree7b-$profile-8k-$steps-seed$seed-pilot-$id/timing.json"
+    echo "Report: $OUTPUT_ROOT/treerl/tree$size-$profile-8k-$steps-seed$seed-pilot-$id/timing.json"
     exit 0
     ;;
   eval)
@@ -97,7 +103,7 @@ case $mode in
       exit 1
     }
     ;;
-  *) echo "Usage: $0 {r1|m7i} {smoke|pair|full|eval|pilot} [100|340] [seed] [prior-job-id or pilot-rate [--submit]]" >&2; exit 2 ;;
+  *) echo "Usage: $0 {r1|m7i|q14} {smoke|pair|full|eval|pilot} [100|340] [seed] [prior-job-id or pilot-rate [--submit]]" >&2; exit 2 ;;
 esac
 full=$(submit "${options[@]}" "$job" "$profile" full "$steps" "$seed" "$commit" "$smoke")
 echo "Training job $full"
