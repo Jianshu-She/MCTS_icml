@@ -1,5 +1,9 @@
 # 7B one-to-one runs (Qwen2.5-7B-Instruct, MATH train -> MATH test)
 
+For the separate **8,192-token H200 setup**, see [TreeRL 7B on H200](H200.md).
+It includes the original paper's distilled 7B and the draft's 7B Instruct as separate launch options.
+The settings below describe the earlier 2,048-token runs.
+
 Base model: Qwen2.5-7B-Instruct with the Qwen2.5-Math system prompt (`training/build_mathsys_view.py`). Shared settings:
 16 prompts per update from `data/math_train_1600.jsonl`, T 1.2, top-p 0.95, response cap 2048 tokens, KL 0,
 weight decay 0.1, constant LR after a 5% warmup, ZeRO-2 bf16, 4 GPUs, a checkpoint every 10 updates.
