@@ -63,7 +63,14 @@ diff --git a/openrlhf/trainer/ppo_utils/evaluation.py b/openrlhf/trainer/ppo_uti
 diff --git a/openrlhf/trainer/ppo_utils/experience_maker.py b/openrlhf/trainer/ppo_utils/experience_maker.py
 --- a/openrlhf/trainer/ppo_utils/experience_maker.py
 +++ b/openrlhf/trainer/ppo_utils/experience_maker.py
-@@ -2006,7 +2006,8 @@
+@@ -552,2 +552,6 @@
+ def extract_qa_for_qwen(query):
++    # Preserve the native R1-Distill transcript in the per-rollout log.
++    if query.startswith("<｜begin▁of▁sentence｜><｜User｜>"):
++        question, answer = query.removeprefix("<｜begin▁of▁sentence｜><｜User｜>").split("<｜Assistant｜>", 1)
++        return question, answer.partition("<｜end▁of▁sentence｜>")[0]
+     # 这里的query形如<|im_start|>system\nPlease reason step by step, and put your final answer within \\boxed{}.<|im_end|>\n<|im_start|>user\nProve: If the sum of all positive divisors of $ n \\in \\mathbb{Z}^{\\plus{}}$ is a power of two, then the number/amount of the divisors is a power of two.<|im_end|>\n<|im_start|>assistant\n...
+@@ -2006,7 +2010,8 @@
              r_min = r.min().item()
              print("repeated_mask",repeated_mask.shape,"r",r.shape)
              # r[repeated_mask == 0] = r_min - 1
@@ -73,7 +80,7 @@ diff --git a/openrlhf/trainer/ppo_utils/experience_maker.py b/openrlhf/trainer/p
  
          if self.remote_reward_url:
              assert batch_first, f"batch_first must be set to True: {batch_first}"
-@@ -2369,7 +2370,8 @@
+@@ -2369,7 +2374,8 @@
                  pass
              else:
                  print("repeated_mask", repeated_mask.shape,"r", r.shape)
@@ -83,7 +90,7 @@ diff --git a/openrlhf/trainer/ppo_utils/experience_maker.py b/openrlhf/trainer/p
  
          if self.remote_reward_url:
              # 创建一个和r一样形状的pass_rate,每个数据都是pass_rate
-@@ -3018,13 +3020,14 @@
+@@ -3018,13 +3024,14 @@
              # paper's temperature 1.2 those unassigned logits can otherwise
              # be sampled and cannot be fed back into an EPTree branch.
              allowed_token_ids=list(range(len(self.tokenizer))),
@@ -99,7 +106,7 @@ diff --git a/openrlhf/trainer/ppo_utils/experience_maker.py b/openrlhf/trainer/p
              f"max_tokens={sampling_params.max_tokens}",
              f"allowed_tokens={len(sampling_params.allowed_token_ids or [])}",
          )
-@@ -3246,6 +3249,7 @@
+@@ -3246,6 +3253,7 @@
                      "diverse_upsampling": self.strategy.args.diverse_upsampling,
                      "training_type": self.strategy.args.training_type,
                      "allowed_token_ids": list(range(len(self.tokenizer))),

@@ -11,8 +11,27 @@ Q = Path(__file__).resolve().parents[1]
 INSTRUCT = "a09a35458c702b33eeacc393d103063234e8bc28"
 MATH = "ef9926d75ab1d54532f6a30dd5e760355eb9aa4d"
 TOKENIZER = ["config.json", "tokenizer_config.json", "tokenizer.json"]
-# Weight hashes published by Qwen at INSTRUCT. Ignore any stale local model override.
-SHARDS = {
+R1 = "916b56a44061fd5cd7d6a8fb632557ed4f724f60"
+# Check the tokenizer, index and weights even when staging from a shared local cache.
+MATH_FILES = {
+    "config.json": "3a6dd7a4b3e6dd81c05ec943d837166508ceb953e1ce2baa57c84611d4765ef0",
+    "tokenizer.json": "c0382117ea329cdf097041132f6d735924b697924d6f6fc3945713e96ce87539",
+    "tokenizer_config.json": "d743761ff02297cc5cdf38a612b0f78d5cdf5ceb3f251ab1d25ad353d24b1887",
+}
+R1_FILES = {
+    "config.json": "8290d3c1e385e2616572eb6926f7e2745f901d1c13da95970326a8a73f6c379c",
+    "generation_config.json": "72cbec1015da9ed03ad025483005cbf6481403abf947adfd54e504d1a66a2126",
+    "model.safetensors.index.json": "788266ec033788abcf34b2cb8fe156ce300ae05d94d3d54c60f2ecffd8927a1a",
+    "tokenizer.json": "88145e3c3249adc2546ede277e9819d6e405e19072456e4b521cbc724bd60773",
+    "tokenizer_config.json": "8ac8c85fb242563c2260baec0909debd69d718af6a0b3d90e6cab62b4d341cd5",
+    "model-00001-of-000002.safetensors": "8b27be8d43b81d0cd19b3113ef88caf1a61c2fc602de77e3cce97aedcec184b4",
+    "model-00002-of-000002.safetensors": "1780a9502f56f592cb4d6262c8c76ca8ad36a86b0257e052c672d87f49707e80",
+}
+INSTRUCT_FILES = {
+    "config.json": "7463bb0ea78315365e6c6b74de4e73bbcc8359dfb0c5a737584e077d42c0b03c",
+    "model.safetensors.index.json": "624bf7c47cd12468fdc16e38a47cf4f19e0415b859a223ba3c027eed2f0e1028",
+    "tokenizer.json": "c0382117ea329cdf097041132f6d735924b697924d6f6fc3945713e96ce87539",
+    "tokenizer_config.json": "5b5d4f65d0acd3b2d56a35b56d374a36cbc1c8fa5cf3b3febbbfabf22f359583",
     "model-00001-of-00004.safetensors": "a1333e6293854747c481288ea83b348226af178dd565c49b6f9495ba1966aba7",
     "model-00002-of-00004.safetensors": "f5d25a2772cb825164a2a2c0fb6d51a87e282abf21e4dd75bc5cfb3cd0ea6185",
     "model-00003-of-00004.safetensors": "8efdec4c1bc12317ae1a38dc42b595ce777738a64deea3fcb8a0a91381bcdfd5",
@@ -20,21 +39,24 @@ SHARDS = {
 }
 
 
-def snapshot(name, revision, files):
-    override = os.getenv("QWEN_MATH7B_INSTRUCT" if revision == MATH else "QWEN7B_INSTRUCT")
+def snapshot(name, revision, files, override_var, log):
+    override = os.getenv(override_var)
     if override:
         folder = Path(override).resolve(strict=True)
     else:
         from huggingface_hub import snapshot_download
 
-        folder = Path(snapshot_download(f"Qwen/{name}", revision=revision, allow_patterns=files))
-    for filename in files:
-        if not (folder / filename).stat().st_size:
-            raise ValueError(f"Empty {folder / filename}")
+        folder = Path(snapshot_download(name, revision=revision, allow_patterns=list(files)))
+    for filename, expected in files.items():
+        with (folder / filename).open("rb") as stream:
+            digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        print(digest, f"{name}@{revision}/{filename}", file=log)
+        if digest != expected:
+            raise ValueError(f"Unexpected {name} file at {folder / filename}")
     return folder
 
 
-def stage(out):
+def stage(out, profile):
     import torch
 
     if torch.cuda.device_count() != 4:
@@ -43,24 +65,24 @@ def stage(out):
     if len(names) != 1 or "H200" not in next(iter(names)) or "MIG" in next(iter(names)):
         raise ValueError(f"Expected four matching full H200s, got {names}")
     (out / "provenance/gpu").write_text(names.pop().removeprefix("NVIDIA ").replace(" ", "-") + "\n")
-    files = [*TOKENIZER, "model.safetensors.index.json", *SHARDS]
-    base = snapshot("Qwen2.5-7B-Instruct", INSTRUCT, files)
-    math = snapshot("Qwen2.5-Math-7B-Instruct", MATH, TOKENIZER)
     with (out / "provenance/model.sha256").open("w") as log:
-        for folder, subset in [(base, files), (math, TOKENIZER)]:
-            for name in subset:
-                with (folder / name).open("rb") as stream:
-                    digest = hashlib.file_digest(stream, "sha256").hexdigest()
-                print(digest, folder / name, file=log)
-                if name in SHARDS and digest != SHARDS[name]:
-                    raise ValueError(f"Wrong Qwen2.5-7B-Instruct weights in {folder / name}")
+        if profile == "r1":
+            base = snapshot("deepseek-ai/DeepSeek-R1-Distill-Qwen-7B", R1, R1_FILES, "R1_7B", log)
+            (out / "base").mkdir()
+            for name in R1_FILES:
+                (out / "base" / name).symlink_to(base / name)
+        elif profile == "m7i":
+            base = snapshot("Qwen/Qwen2.5-7B-Instruct", INSTRUCT, INSTRUCT_FILES, "QWEN7B_INSTRUCT", log)
+            math = snapshot("Qwen/Qwen2.5-Math-7B-Instruct", MATH, MATH_FILES, "QWEN_MATH7B_INSTRUCT", log)
+            subprocess.run(
+                [sys.executable, Q / "training/build_mathsys_view.py", out / "base"],
+                env=dict(os.environ, QWEN7B_INSTRUCT=str(base), QWEN_MATH7B_INSTRUCT=str(math)),
+                check=True,
+            )
+        else:
+            raise ValueError(f"Unknown profile {profile}")
     if json.loads((base / "config.json").read_text())["max_position_embeddings"] < 9216:
         raise ValueError("The base model cannot fit a 1024 + 8192 context")
-    subprocess.run(
-        [sys.executable, Q / "training/build_mathsys_view.py", out / "base"],
-        env=dict(os.environ, QWEN7B_INSTRUCT=str(base), QWEN_MATH7B_INSTRUCT=str(math)),
-        check=True,
-    )
 
 
 def check_export(folder, step=None):
@@ -135,7 +157,7 @@ def verify(out, updates):
 if __name__ == "__main__":
     path = Path(sys.argv[2])
     if sys.argv[1] == "stage":
-        stage(path)
+        stage(path, sys.argv[3])
     elif sys.argv[1] == "verify":
         verify(path, int(sys.argv[3]))
     else:

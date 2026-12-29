@@ -13,6 +13,13 @@
 set -euo pipefail
 
 cd "${SLURM_SUBMIT_DIR:?}"
+profile=${1:?r1 or m7i}
+shift
+case "$profile" in
+  r1) model=DeepSeek-R1-Distill-Qwen-7B ;;
+  m7i) model=Qwen2.5-7B-Instruct ;;
+  *) exit 2 ;;
+esac
 phase=${1:?smoke or full}
 export H200_UPDATES=${2:?schedule}
 seed=${3:?seed}
@@ -39,7 +46,7 @@ test -x "$CUDA_HOME/bin/nvcc"
 project=$PWD/methods/treerl
 q=$project/qwen7b
 root=$OUTPUT_ROOT/treerl
-prefix=tree7b-8k-${H200_UPDATES}-seed$seed
+prefix=tree7b-$profile-8k-${H200_UPDATES}-seed$seed
 out=$root/$prefix-$phase-${SLURM_JOB_ID:?}
 mkdir -p "$root"
 mkdir "$out"
@@ -77,7 +84,7 @@ uv sync --project "$project" --locked
 export PATH="$project/.venv/bin:$PATH"
 uv pip freeze --python "$project/.venv/bin/python" >"$out/provenance/packages.txt"
 "$q/setup_code.sh" "$TREERL_7B_BUILD"
-python "$q/training/h200.py" stage "$out"
+python "$q/training/h200.py" stage "$out" "$profile"
 if [[ $phase == full ]]; then
   for f in model.sha256 inputs.sha256 packages.txt gpu; do
     cmp "$smoke/provenance/$f" "$out/provenance/$f"
@@ -85,9 +92,9 @@ if [[ $phase == full ]]; then
 fi
 export HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1
 gpu=$(cat "$out/provenance/gpu")
-export WANDB_GROUP="Qwen2.5-7B-Instruct-TreeRL-$gpu"
+export WANDB_GROUP="$model-TreeRL-$gpu"
 python -c 'from deepspeed.ops.op_builder import FusedAdamBuilder; FusedAdamBuilder().load()'
-"$q/training/train-7b.sh" m7i-8k tree "$seed" "$out"
+"$q/training/train-7b.sh" "$profile-8k" tree "$seed" "$out"
 PYTHONPATH=$TREERL_7B_BUILD python "$q/training/h200.py" verify "$out" "$updates"
 printf '%s\n' "$commit" >"$out/success"
 echo "Verified $updates TreeRL updates in $out"

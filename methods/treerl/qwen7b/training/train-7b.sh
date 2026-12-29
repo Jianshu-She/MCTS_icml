@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Train one arm of the 7B one-to-one comparison on 4 GPUs (actor + reference colocated on 2 GPUs, 2 vLLM engines).
-#   qwen7b/training/train-7b.sh <m7i|m7i-8k|m7p|lr5> <tree|chain> <seed> [output_dir]
+#   qwen7b/training/train-7b.sh <m7i|m7i-8k|r1-8k|m7p|lr5> <tree|chain> <seed> [output_dir]
 # Run qwen7b/setup_code.sh once first. Environment:
 #   BASE_MODEL  Qwen2.5-7B-Instruct with the Qwen2.5-Math system prompt (build it with build_mathsys_view.py)
 #   GPUS        4 GPU ids (default 0,1,2,3)
@@ -8,7 +8,8 @@
 #               RESUME_STEP/RESUME_DIR)
 # Variants (everything else is shared; checkpoints every 10 updates):
 #   m7i : T 1.2, top-p 0.95, min-p 0.05, capped-path credit 0,  LR 1.5e-6,  60 updates
-#   m7i-8k : m7i with 8192 response tokens and a paper-length schedule (see H200.md)
+#   m7i-8k : m7i with 8192 response tokens and an explicit schedule (see H200.md)
+#   r1-8k : DeepSeek-R1-Distill-Qwen-7B, native template, no min-p filter, KL 1e-4
 #   m7p : T 1.2, top-p 0.95, min-p 0,    capped-path credit -1, LR 1.5e-6,  60 updates
 #   lr5 : T 1.2, top-p 0.95, min-p 0,    capped-path credit -1, LR 5e-6,   100 updates
 # Arms: tree = EPTree M6/N2/L1/T2, 30 paths per prompt, state-value credit (480 samples per update);
@@ -22,24 +23,29 @@ Q=$(cd "$(dirname "$0")/.." && pwd)
 OUT=${4:-$Q/outputs/$VARIANT/seed${SEED}_${METHOD}}
 mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
-: "${BASE_MODEL:?set BASE_MODEL to the Qwen2.5-7B-Instruct-mathsys directory}"
+: "${BASE_MODEL:?set BASE_MODEL to the staged model directory}"
 GPUS=${GPUS:-0,1,2,3}
 BUILD=${TREERL_7B_BUILD:-$Q/build}
 RESPONSE=2048
 EPISODES=1
 SAVE_STEPS=10
-if [[ $VARIANT == m7i-8k && $METHOD != tree ]]; then
+KL=0
+if [[ $VARIANT == *-8k && $METHOD != tree ]]; then
   echo "The 8K H200 recipe is tree-only" >&2
   exit 2
 fi
 
 case $VARIANT in
-  m7i | m7i-8k)
+  m7i | m7i-8k | r1-8k)
     MINP=0.05
     INVALID=0
     LR=1.5e-6
     UPDATES=60
-    if [[ $VARIANT == m7i-8k ]]; then
+    if [[ $VARIANT == r1-8k ]]; then
+      MINP=0
+      KL=1e-4
+    fi
+    if [[ $VARIANT == *-8k ]]; then
       RESPONSE=8192
       case ${H200_UPDATES:?Run through the H200 launcher} in
         100) EPISODES=1 ;;
@@ -76,7 +82,7 @@ case $VARIANT in
     UPDATES=100
     ;;
   *)
-    echo "variant must be m7i, m7i-8k, m7p or lr5" >&2
+    echo "variant must be m7i, m7i-8k, r1-8k, m7p or lr5" >&2
     exit 2
     ;;
 esac
@@ -168,7 +174,7 @@ ARGS=(
   --lr_scheduler_type cosine
   --min_actor_learning_rate_lr 1
   --l2 0.1
-  --init_kl_coef 0
+  --init_kl_coef "$KL"
 
   # Sampling and capped-path credit
   --top_p 0.95
@@ -196,7 +202,7 @@ ARGS=(
   --stop_after_updates "$UPDATES"
   --seed "$SEED"
 )
-if [[ $VARIANT == m7i-8k ]]; then
+if [[ $VARIANT == *-8k ]]; then
   ARGS+=("${LOGGING[@]}")
 fi
 
