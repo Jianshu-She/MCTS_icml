@@ -1,0 +1,2 @@
+# CPython 3.12, Linux x86-64. Matches methods/treegrpo/uv.lock at 4be24ee.
+faiss-gpu-cu12==1.14.1.post1 --hash=sha256:d997b9a4d9c7697e3ce39576edb91733c20ac2e81b455b4c08afea9d69e894cf
