@@ -136,3 +136,23 @@ class TestAgentTree(unittest.TestCase):
 
         decode("batch", 3, [65], Engine([1, 2]), str.encode, submit)
         self.assertEqual(calls, [["x", "x"], ["x"]])
+
+    def test_child_inherits_budget_and_cannot_rebranch(self):
+        class AlwaysSearching(Engine):
+            def step(self):
+                key = next(iter(self.live))
+                path = self.live.pop(key)
+                if path.depth == 0:
+                    return [(key, "invalid response", [99])]
+                return [(key, "<search>x</search>", [98])]
+
+        for mode in ("stream", "batch"):
+            e = AlwaysSearching([])
+            r = decode(mode, 1, [65], e, str.encode, lookup, order=lambda *_: [1])
+            self.assertEqual(r["invalid_actions"], 2)
+            self.assertEqual(r["answers"], [None] * 6)
+            self.assertEqual(r["searches"], 12)
+            self.assertEqual(r["generated_tokens"], 2 + 6 * 3)
+            self.assertEqual(r["eligible"], [4, 4])
+            self.assertEqual(r["fork_depths"], [1] * 4)
+            self.assertIn(b"invalid", bytes(e.starts[1, 2, 1][0]))

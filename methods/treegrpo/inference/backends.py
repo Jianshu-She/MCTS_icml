@@ -4,7 +4,6 @@ import json
 from itertools import count
 
 import numpy as np
-
 from wiki_inputs import PASSAGES, vector_blocks
 
 

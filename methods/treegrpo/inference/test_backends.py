@@ -2,7 +2,6 @@ import unittest
 from types import SimpleNamespace
 
 import numpy as np
-
 from backends import AgentEngine, top_three
 
 
