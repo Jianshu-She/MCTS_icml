@@ -1,0 +1,59 @@
+{
+  "index": {
+    "repo_id": "PeterJinGo/wiki-18-e5-index",
+    "revision": "a4d31160a035f30764604f4827cd8f1d0315eb86",
+    "repo_type": "dataset",
+    "files": {
+      "part_aa": [42949672960, "a8a6a246951da4bbc8771a223283ef61963882a32864d9044ec00abb90fc3023"],
+      "part_ab": [21609402413, "b6d9bc943626fe7cb44de4c849e9379e7f272ab216c0552acbcf2390cc033c11"]
+    }
+  },
+  "corpus": {
+    "repo_id": "PeterJinGo/wiki-18-corpus",
+    "revision": "69c1c00ffe7c5554c68d8548355cb22e46aabc51",
+    "repo_type": "dataset",
+    "files": {
+      "wiki-18.jsonl.gz": [5123307260, "7abd929223399cd63c52b499f289bf4f9039be1e9f8c43e1cb3938305b2317db"]
+    }
+  },
+  "encoder": {
+    "repo_id": "intfloat/e5-base-v2",
+    "revision": "f52bf8ec8c7124536f0efb74aca902b2995e5bcd",
+    "repo_type": "model",
+    "files": {
+      "config.json": [650, "24b4776266ab6abf7a9d6672f42b77f06ef77b87"],
+      "model.safetensors": [437955512, "d0d559c47d5f71b1d280b13b62a2657f3e3bc70c0786f9ab91a36545e6a8f693"],
+      "special_tokens_map.json": [125, "a8b3208c2884c4efb86e49300fdd3dc877220cdf"],
+      "tokenizer.json": [711396, "688882a79f44442ddc1f60d70334a7ff5df0fb47"],
+      "tokenizer_config.json": [314, "8046d4d4aff4529a10e0ad47043bdabd6304fb58"],
+      "vocab.txt": [231508, "fb140275c155a9c7c5a3b3e0e77a9e839594a938"]
+    }
+  },
+  "agent": {
+    "repo_id": "PeterJinGo/SearchR1-nq_hotpotqa_train-qwen2.5-3b-em-grpo",
+    "revision": "d4d2f71e39ff3e0ed4def1e8f860b87d9f6bfac7",
+    "repo_type": "model",
+    "files": {
+      "added_tokens.json": [605, "482ced4679301bf287ebb310bdd1790eb4514232"],
+      "config.json": [743, "736817e0c5b6120305a9306bb3befa3f18720336"],
+      "generation_config.json": [117, "d99d7ac39bf1d608845cc1bd9cee8f4bf0387400"],
+      "merges.txt": [1671853, "31349551d90c7606f325fe0f11bbb8bd5fa0d7c7"],
+      "model-00001-of-00003.safetensors": [4982131536, "7ac54e1b9762c3c6d639da28a2cca177fe7db092ff5cf6e5a9a7849a36a9dabf"],
+      "model-00002-of-00003.safetensors": [4932949336, "98b373c4a6805af7723f2b31a5e72a919f4d7c021b6f4e67d91f579a08db8c67"],
+      "model-00003-of-00003.safetensors": [3673383040, "f1607045409131e298ad87b485a7fb74d02891178a0106a2df79cf8daf7b2c54"],
+      "model.safetensors.index.json": [35640, "ca5e8349a19994d006e13b841c423907234c0d54"],
+      "special_tokens_map.json": [616, "17305b3603dfb19ccc0f658ec2cd2cd3adff4a58"],
+      "tokenizer.json": [11421896, "9c5ae00e602b8860cbd784ba82a8aa14e8feecec692e7076590d014d7b7fdafa"],
+      "tokenizer_config.json": [7259, "22b931e03bb6e021cf8f5392fe92bb998ad56f5f"],
+      "vocab.json": [2776833, "4783fe10ac3adce15ac8f358ef5462739852c569"]
+    }
+  },
+  "questions": {
+    "repo_id": "hotpotqa/hotpot_qa",
+    "revision": "1908d6afbbead072334abe2965f91bd2709910ab",
+    "repo_type": "dataset",
+    "files": {
+      "fullwiki/validation-00000-of-00001.parquet": [28041820, "78933c0a31a5f7b420d4effdf4cd4eed573b28c6a3da6179dcf7a02b39e51d03"]
+    }
+  }
+}
