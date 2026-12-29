@@ -1,0 +1,138 @@
+"""One expansion round of Tree-GRPO with either batch or online admission."""
+
+import random
+import re
+from concurrent.futures import FIRST_COMPLETED, wait
+from dataclasses import dataclass, replace
+
+TURNS = 3
+ROOTS = 2
+CHILDREN = 2
+ACTION = re.compile(r"<(search|answer)>(.*?)</\1>", re.DOTALL)
+INVALID = (
+    "\nMy previous action is invalid. If I want to search, I should put the query between "
+    "<search> and </search>. If I want to give the final answer, I should put the answer "
+    "between <answer> and </answer>. Let me try again.\n"
+)
+
+
+@dataclass(frozen=True)
+class Path:
+    tree: int
+    slot: int  # zero is the initial trajectory
+    depth: int
+    ids: tuple[int, ...]
+
+    @property
+    def key(self):
+        return self.tree, self.slot
+
+
+def fork_order(seed, tree, slot):
+    """First choice is uniform. The remaining order handles early termination.
+
+    Given k eligible states, the first valid depth in a random permutation is
+    uniform on [0, k). Separate permutations allow two draws of the same state.
+    """
+    depths = list(range(TURNS + 1))
+    random.Random(f"fork/{seed}/{tree}/{slot}").shuffle(depths)
+    return depths
+
+
+def decode(mode, seed, prompt, engine, encode, submit_search, *, order=fork_order):
+    """Submit (path, seed) to engine. step() returns finished (key, text, token IDs) triples.
+
+    submit_search returns a Future for the formatted passages. Only the original
+    trajectories are eligible fork sites, even when children finish first.
+    """
+    if mode not in ("batch", "stream"):
+        raise ValueError(mode)
+    choices = {(i, j): order(seed, i, j) for i in range(ROOTS) for j in range(1, CHILDREN + 1)}
+    states = [[] for _ in range(ROOTS)]
+    ready, active, finished, waiting = [], {}, [], {}
+    answers, splits = {}, {}
+    expanded = False
+    tokens = searches = early = invalid = 0
+
+    def branch(key, depth):
+        splits[key] = depth
+        ready.append(replace(states[key[0]][depth], slot=key[1]))
+
+    def admit(path):
+        nonlocal early
+        ready.append(path)
+        if path.slot == 0:
+            states[path.tree].append(path)
+            if mode == "stream":
+                for key, depths in choices.items():
+                    if key[0] == path.tree and depths[0] == path.depth:
+                        branch(key, path.depth)
+                        early += 1
+
+    def close_tree(tree):
+        for key, depths in choices.items():
+            if key[0] == tree and key not in splits:
+                branch(key, next(d for d in depths if d < len(states[tree])))
+
+    def advance(path, observation):
+        ids = path.ids + tuple(encode(observation)[:500])
+        admit(replace(path, depth=path.depth + 1, ids=ids[-4096:]))
+
+    for i in range(ROOTS):
+        admit(Path(i, 0, 0, tuple(prompt)))
+
+    while ready or active or waiting or finished:
+        # Batch mode waits for every generation and retrieval in a turn.
+        if mode == "stream" or not (active or waiting):
+            for path in ready:
+                draw = random.Random(f"sample/{seed}/{path.tree}/{path.slot}/{path.depth}")
+                engine.start(path, draw.randrange(2**31))
+                active[path.key] = path
+            ready.clear()
+
+        if active:
+            for key, text, ids in engine.step():
+                tokens += len(ids)
+                finished.append((active.pop(key), text, ids))
+        elif waiting:
+            wait(waiting, return_when=FIRST_COMPLETED)
+
+        if mode == "stream" or not active:
+            for path, text, ids in finished:
+                match = ACTION.search(text)
+                action, content = (match[1], match[2].strip()) if match else (None, "")
+                if action == "answer" or path.depth == TURNS:
+                    answers[path.key] = content if action == "answer" else None
+                    if mode == "stream" and path.slot == 0:
+                        close_tree(path.tree)
+                    continue
+                path = replace(path, ids=path.ids + tuple(ids))
+                if action == "search":
+                    searches += 1
+                    waiting.setdefault(submit_search(content), []).append(path)
+                else:
+                    invalid += 1
+                    advance(path, INVALID)
+            finished.clear()
+
+        for future in list(waiting):
+            if future.done():
+                for path in waiting.pop(future):
+                    advance(path, f"\n\n<information>{future.result().strip()}</information>\n\n")
+
+        if mode == "batch" and not expanded and len(answers) == ROOTS:
+            for tree in range(ROOTS):
+                close_tree(tree)
+            expanded = True
+
+    if len(answers) != ROOTS * (1 + CHILDREN) or splits.keys() != choices.keys():
+        raise RuntimeError("Incomplete tree")
+    return {
+        "answers": [answers[k] for k in sorted(answers)],
+        "fork_depths": [splits[k] for k in sorted(splits)],
+        "eligible": [len(s) for s in states],
+        "early_forks": early,
+        "generated_tokens": tokens,
+        "searches": searches,
+        "invalid_actions": invalid,
+    }
