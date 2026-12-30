@@ -1,7 +1,7 @@
 diff --git a/openrlhf/trainer/ppo_utils/entropy_chain_local_manager.py b/openrlhf/trainer/ppo_utils/entropy_chain_local_manager.py
 --- a/openrlhf/trainer/ppo_utils/entropy_chain_local_manager.py
 +++ b/openrlhf/trainer/ppo_utils/entropy_chain_local_manager.py
-@@ -202,6 +202,7 @@
+@@ -204,6 +204,7 @@
                  temperature=self.args["temperature"],
                  top_p=self.args["top_p"],
                  allowed_token_ids=self.args.get("allowed_token_ids"),
@@ -9,7 +9,7 @@ diff --git a/openrlhf/trainer/ppo_utils/entropy_chain_local_manager.py b/openrlh
              )
              if initial_results is None or initial_results[0] is None:
                  continue
-@@ -319,6 +320,7 @@
+@@ -321,6 +322,7 @@
                  temperature=self.args["temperature"],
                  top_p=self.args["top_p"],
                  allowed_token_ids=self.args.get("allowed_token_ids"),
@@ -288,9 +288,7 @@ diff --git a/training/train_reinforce_ray.py b/training/train_reinforce_ray.py
      )
  
      # multiple reward models
-@@ -147,4 +159,5 @@
-     if args.vllm_num_engines is not None:
-         vllm_engines = create_vllm_engines(
+@@ -149,2 +161,3 @@
              args.vllm_num_engines, args.vllm_tensor_parallel_size, args.pretrain, args.seed,
 +            max_model_len=max(4096, args.prompt_max_len + args.generate_max_len),
          )

@@ -107,7 +107,7 @@ class RecipeTest(unittest.TestCase):
         call = next(
             n for n in ast.walk(src) if isinstance(n, ast.Call) and getattr(n.func, "id", None) == "create_vllm_engines"
         )
-        for variant, limit in [("m7i", 4096), ("m7i-8k", 9216)]:
+        for variant, limit in [("m7i", 4096), ("m7i-8k", 9216), ("q14-8k", 9216)]:
             actor = Mock()
             env = {"args": self.launch(variant), "LLMRayActor": actor}
             exec(compile(ast.Module([self.factory], []), "engine", "exec"), env)  # noqa: S102 - local factory
