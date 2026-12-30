@@ -2,8 +2,8 @@
 
 Choose one model for a single four-H200 job. The pilot measures the first three updates
 of the 100-update schedule and saves a checkpoint at step 3. It never schedules a second
-job. The two 7B profiles also support [full training and deferred validation](H200.md)
-through separate commands.
+job. For full training see the [7B profiles](H200.md#7b-profiles) or the
+[eight-hour 14B job](../../../docs/treerl-14b-h200.md).
 
 | Profile | Model | Optimizer | RAM |
 | --- | --- | --- | ---: |
@@ -11,19 +11,21 @@ through separate commands.
 | `m7i` | Qwen2.5-7B-Instruct, Math system prompt | GPU Adam | 256 GiB |
 | `q14` | [Qwen2.5-14B-Instruct](https://huggingface.co/Qwen/Qwen2.5-14B-Instruct/tree/cf98f3b3bbb457ad9e2bb7baf9a0125b6b88caa8), native template | CPU Adam offload | 512 GiB |
 
-Use `r1` to time the paper's 7B base or `m7i` for the draft's model. Use `q14` only
+Use `r1` to time the paper's 7B base or `m7i` for the draft's model. Use `q14`
 to estimate the feasibility of 14B with offload. It uses public Instruct weights as a
 proxy for the [authors' separately fine-tuned model](https://arxiv.org/pdf/2506.11902#page=6).
 Response lengths and optimizer placement can materially change runtime.
 
 ## Import the commit
 
-Copy `treerl-h200-pilot.bundle` to your cluster home. In the main checkout used for
+Use a `treerl-h200-pilot.bundle` that includes the GNU patch fix at `d400433`.
+Copy it to your cluster home. In the main checkout used for
 job 25210, with commit `4929f22` in its history, run these commands once in Bash.
 
 ```bash
 git bundle verify "$HOME/treerl-h200-pilot.bundle" &&
 git fetch "$HOME/treerl-h200-pilot.bundle" refs/heads/feat/treerl-7b-h200 &&
+git merge-base --is-ancestor d400433 FETCH_HEAD &&
 git worktree add --detach .worktrees/treerl-h200-pilot FETCH_HEAD &&
 install -m 600 .env .worktrees/treerl-h200-pilot/.env &&
 cd .worktrees/treerl-h200-pilot
