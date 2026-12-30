@@ -3,7 +3,7 @@ from collections import Counter
 from concurrent.futures import Future
 from itertools import permutations, product
 
-from agent_tree import TURNS, decode
+from agent_tree import IID6, IID30, TREE30, TURNS, decode
 
 
 class Engine:
@@ -38,6 +38,39 @@ def lookup(queries):
 
 
 class TestAgentTree(unittest.TestCase):
+    def test_tree30_pairs_siblings_and_preserves_depth_on_early_stop(self):
+        def sites(seed, tree, site):
+            return [3, 2, 0, 1] if site == 1 else [1, 0, 3, 2]
+
+        engines = [Engine([3, 2, 0, 3, 1, 2]) for _ in range(2)]
+        for mode, engine in zip(("batch", "stream"), engines, strict=True):
+            result = decode(mode, 42, [65], engine, str.encode, lookup, layout=TREE30, order=sites)
+            self.assertEqual(len(result["answers"]), 30)
+            depths = result["fork_depths"]
+            self.assertEqual(depths[:12], [3, 3, 1, 1, 2, 2, 1, 1, 0, 0, 0, 0])
+            self.assertEqual(len(depths), 24)
+            for tree in range(6):
+                for j in (1, 3):
+                    depth = depths[4 * tree + j - 1]
+                    ids, seed = engine.starts[tree, j, depth]
+                    self.assertEqual(ids, engine.starts[tree, j + 1, depth][0])
+                    self.assertNotEqual(seed, engine.starts[tree, j + 1, depth][1])
+        self.assertEqual(engines[0].starts, engines[1].starts)
+
+    def test_iid_independent_roots_share_first_six_seeds(self):
+        engines = [Engine([1] * 30) for _ in range(3)]
+        for layout, engine in zip((IID6, IID30, TREE30), engines, strict=True):
+            result = decode("stream", 42, [65], engine, str.encode, lookup, layout=layout)
+            if layout.sites == 0:
+                self.assertEqual(result["fork_depths"], [])
+                self.assertEqual(result["searches"], layout.roots)
+                self.assertEqual(len(result["answers"]), layout.width)
+                self.assertEqual(len({engine.starts[i, 0, 0][1] for i in range(layout.roots)}), layout.roots)
+                self.assertTrue(all(e[0] == "start" for e in engine.history[:layout.roots]))
+        for key in engines[0].starts:
+            self.assertEqual(engines[0].starts[key], engines[1].starts[key])
+            self.assertEqual(engines[0].starts[key], engines[2].starts[key])
+
     def compare(self, lengths, order):
         engines = [Engine(lengths), Engine(lengths)]
         results = [

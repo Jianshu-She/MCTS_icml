@@ -6,14 +6,33 @@ from concurrent.futures import FIRST_COMPLETED, wait
 from dataclasses import dataclass, replace
 
 TURNS = 3
-ROOTS = 2
-CHILDREN = 2
 ACTION = re.compile(r"<(search|answer)>(.*?)</\1>", re.DOTALL)
 INVALID = (
     "\nMy previous action is invalid. If I want to search, I should put the query between "
     "<search> and </search>. If I want to give the final answer, I should put the answer "
     "between <answer> and </answer>. Let me try again.\n"
 )
+
+
+@dataclass(frozen=True)
+class Layout:
+    roots: int
+    sites: int
+    siblings: int
+
+    @property
+    def children(self):
+        return self.sites * self.siblings
+
+    @property
+    def width(self):
+        return self.roots * (1 + self.children)
+
+
+TREE6 = Layout(2, 2, 1)
+TREE30 = Layout(6, 2, 2)
+IID6 = Layout(6, 0, 0)
+IID30 = Layout(30, 0, 0)
 
 
 @dataclass(frozen=True)
@@ -39,7 +58,7 @@ def fork_order(seed, tree, slot):
     return depths
 
 
-def decode(mode, seed, prompt, engine, encode, submit_search, *, order=fork_order):
+def decode(mode, seed, prompt, engine, encode, submit_search, *, layout=TREE6, order=fork_order):
     """Submit (path, seed) to engine. step() returns finished (key, text, token IDs) triples.
 
     submit_search takes a list of queries and returns a Future of passage strings. Only the original
@@ -47,8 +66,14 @@ def decode(mode, seed, prompt, engine, encode, submit_search, *, order=fork_orde
     """
     if mode not in ("batch", "stream"):
         raise ValueError(mode)
-    choices = {(i, j): order(seed, i, j) for i in range(ROOTS) for j in range(1, CHILDREN + 1)}
-    states = [[] for _ in range(ROOTS)]
+    # Draw once per site. Siblings inherit the same prefix but get distinct sampling seeds.
+    choices = {}
+    for tree in range(layout.roots):
+        for site in range(layout.sites):
+            depths = order(seed, tree, site + 1)
+            for sibling in range(layout.siblings):
+                choices[tree, site * layout.siblings + sibling + 1] = depths
+    states = [[] for _ in range(layout.roots)]
     ready, active, finished, waiting = [], {}, [], {}
     answers, splits = {}, {}
     expanded = False
@@ -78,7 +103,7 @@ def decode(mode, seed, prompt, engine, encode, submit_search, *, order=fork_orde
         ids = path.ids + tuple(encode(observation)[:500])
         admit(replace(path, depth=path.depth + 1, ids=ids[-4096:]))
 
-    for i in range(ROOTS):
+    for i in range(layout.roots):
         admit(Path(i, 0, 0, tuple(prompt)))
 
     while ready or active or waiting or finished:
@@ -125,12 +150,12 @@ def decode(mode, seed, prompt, engine, encode, submit_search, *, order=fork_orde
                     for path, docs in zip(paths, future.result(), strict=True):
                         advance(path, f"\n\n<information>{docs.strip()}</information>\n\n")
 
-        if mode == "batch" and not expanded and len(answers) == ROOTS:
-            for tree in range(ROOTS):
+        if mode == "batch" and not expanded and len(answers) == layout.roots:
+            for tree in range(layout.roots):
                 close_tree(tree)
             expanded = True
 
-    if len(answers) != ROOTS * (1 + CHILDREN) or splits.keys() != choices.keys():
+    if len(answers) != layout.width or splits.keys() != choices.keys():
         raise RuntimeError("Incomplete tree")
     return {
         "answers": [answers[k] for k in sorted(answers)],

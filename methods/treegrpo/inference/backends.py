@@ -8,7 +8,7 @@ from wiki_inputs import PASSAGES, vector_blocks
 
 
 class AgentEngine:
-    def __init__(self, path, seed):
+    def __init__(self, path, seed, max_num_seqs=8):
         from vllm import LLM
 
         self.llm = LLM(
@@ -16,7 +16,7 @@ class AgentEngine:
             dtype="bfloat16",
             tensor_parallel_size=1,
             seed=seed,
-            max_num_seqs=8,
+            max_num_seqs=max_num_seqs,
             max_model_len=4596,
             max_seq_len_to_capture=4596,
             disable_async_output_proc=True,

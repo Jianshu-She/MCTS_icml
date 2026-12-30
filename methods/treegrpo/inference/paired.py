@@ -12,11 +12,12 @@ from contextlib import suppress
 from pathlib import Path
 from statistics import mean, median
 
-from agent_tree import CHILDREN, ROOTS, TURNS, decode
+from agent_tree import TREE6, TURNS, decode
 from backends import AgentEngine, Wikipedia
 from wiki_inputs import INPUTS, REVISION, prepare
 
 SEED = 20250906
+ROOTS, CHILDREN = TREE6.roots, TREE6.children
 MODES = ("batch", "stream")
 # Base question template from AMAP-ML/Tree-GRPO (19bf3fa0), Apache 2.0.
 TEMPLATE = (
