@@ -66,7 +66,7 @@ class TestAgentTree(unittest.TestCase):
                 self.assertEqual(result["searches"], layout.roots)
                 self.assertEqual(len(result["answers"]), layout.width)
                 self.assertEqual(len({engine.starts[i, 0, 0][1] for i in range(layout.roots)}), layout.roots)
-                self.assertTrue(all(e[0] == "start" for e in engine.history[:layout.roots]))
+                self.assertTrue(all(e[0] == "start" for e in engine.history[: layout.roots]))
         for key in engines[0].starts:
             self.assertEqual(engines[0].starts[key], engines[1].starts[key])
             self.assertEqual(engines[0].starts[key], engines[2].starts[key])
