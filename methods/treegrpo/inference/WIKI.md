@@ -30,14 +30,38 @@ searches all 21,015,324 Wikipedia vectors with FP16 FAISS FlatIP. The union of t
 top three results per memory shard contains the global top three, up to tied scores.
 Queries ready together are batched. There is no search-result cache.
 
-The first 100 fullwiki validation questions are timed individually, alternating
-which procedure goes first. Row 101 warms both modes. Each timed call clears
+The first 100 fullwiki validation questions are timed individually, rotating
+which procedure goes first. Row 101 warms every mode. Each timed call clears
 vLLM's prefix cache first, then includes templating, generation, retrieval and answer
-extraction. Grading and setup are excluded. Compare median seconds per question,
+extraction and voting. Grading and setup are excluded. Compare median seconds per question,
 mean normalized exact match over six leaves (missing answers score zero), generated
 tokens and search queries. Matched seeds do not ensure identical model outputs
 under different batching. Per-question JSONL retains answers and fork depths.
-This is a single-seed pilot, with no training and no majority vote.
+The original six-path run at `db6abe7` did not vote. All suites use a single seed and no training.
+
+## IID and Tree30 comparison
+
+The comparison uses the staged pilot inputs offline and the same three-turn search budget.
+Each question runs all four methods on the same pair of GPUs with 32 vLLM sequence slots.
+Each method occupies each position in the order 25 times over 100 questions.
+
+| Method | Independent roots | Draws per root | Continuations per draw | Answers |
+| --- | ---: | ---: | ---: | ---: |
+| IID6 | 6 | 0 | 0 | 6 |
+| IID30 | 30 | 0 | 0 | 30 |
+| Batch Tree30 | 6 | 2 | 2 | 30 |
+| Streaming Tree30 | 6 | 2 | 2 | 30 |
+
+IID starts all roots together and uses the same asynchronous retrieval and decoding as streaming.
+The first six root seeds are common to all methods. Tree30 follows the project's six-root
+layout and samples the two sites independently with replacement using the pilot's state rule.
+Each site spawns two separately seeded paths. Both tree methods use the same fork orders.
+
+For each question, maj@k scores the most frequent normalized answer. Missing answers abstain.
+A seeded draw among sorted ties depends only on the question ID and seed. All missing scores zero.
+Pass@k records whether any of the k answers matches. A tree's answers share history, so this is
+observed coverage of that tree. Report both scores averaged over questions along with per-answer
+exact match, mean generated tokens, mean search count and mean, median and p95 seconds per question.
 
 ## CIAI handoff
 
@@ -50,16 +74,26 @@ bash methods/treegrpo/inference/launch-wiki.sh --check
 bash methods/treegrpo/inference/launch-wiki.sh --submit
 ```
 
-The smoke job has three hours to install the cached packages, download and
-verify the pinned files in [inputs.json](inputs.json), unpack the corpus and
-measure the first two questions in both modes. The full job waits for smoke
+For the four-method comparison after the pilot, use this pair instead.
+
+```bash
+bash methods/treegrpo/inference/launch-wiki.sh --check comparison
+bash methods/treegrpo/inference/launch-wiki.sh --submit comparison
+```
+
+The comparison's receipt is `tree30-<commit-prefix>.jobs`. Both stages verify the cached files
+and reuse the unpacked corpus. Each output row includes all four methods in execution order.
+
+The smoke job has three hours to install packages, verify the pinned files
+in [inputs.json](inputs.json) and measure the first two questions in each mode.
+Only the pilot downloads missing inputs and unpacks the corpus. The full job waits for smoke
 success and has six hours. Both request two A100s, 16 CPUs and 160 GiB of RAM
-on one node. Each has a separate W&B inference run. The smoke stage needs
+on one node. Each has a separate W&B inference run. The pilot smoke stage needs
 Hugging Face access, and both stages need W&B access. No server or open port
 is needed. The FAISS index parts are read directly without a second joined copy.
 
 Under `$OUTPUT_ROOT/treegrpo`, allow 98.32 GB for inputs and at least 11 GB of
-extra working space. The launcher records IDs in `treegrpo-<commit-prefix>.jobs`.
+extra working space. The pilot records IDs in `treegrpo-<commit-prefix>.jobs`.
 Check that record and Slurm before any retry after a broken connection. The
 full job reuses the smoke environment and rechecks the input files offline.
 Each `wiki-<stage>-<job-id>` folder contains the input manifest, config, package

@@ -3,7 +3,9 @@
 set -euo pipefail
 umask 077
 mode=${1:---check}
-[[ $# -le 1 && ($mode == --check || $mode == --submit) ]] || exit 2
+suite=${2:-pilot}
+[[ $# -le 2 && ($mode == --check || $mode == --submit) ]] || exit 2
+[[ $suite == pilot || $suite == comparison ]] || exit 2
 if git symbolic-ref -q HEAD >/dev/null; then
   echo 'A frozen detached checkout is required' >&2
   exit 1
@@ -22,6 +24,16 @@ script=methods/treegrpo/inference/wiki-a100.sbatch
 test -r "$script"
 bash -n "$script"
 name=treegrpo-${sha:0:10}
+if [[ $suite == comparison ]]; then
+  name=tree30-${sha:0:10}
+  manifest=methods/treegrpo/inference/inputs.json
+  revision=$(sha256sum "$manifest")
+  inputs=$base/inputs/${revision:0:16}
+  for file in index/part_aa index/part_ab corpus/passages.jsonl corpus/offsets.u64 agent/config.json encoder/config.json; do
+    test -s "$inputs/$file" || { echo "Missing comparison input $inputs/$file" >&2; exit 1; }
+  done
+  echo "Reuse $inputs for IID6, IID30, batch Tree30 and streaming Tree30"
+fi
 printf 'Snapshot %s\nLog folder %s\n' "$sha" "$base"
 df -h "$OUTPUT_ROOT"
 if [[ $mode == --check ]]; then
@@ -41,7 +53,7 @@ submit_stage() {
   local stage=$1 hours=$2 reply
   shift 2
   reply=$(sbatch --parsable --time="$hours:00:00" --job-name="$name-$stage" \
-    --output="$base/$name-$stage-%j.log" "$@" "$script" "$stage" "$sha")
+    --output="$base/$name-$stage-%j.log" "$@" "$script" "$stage" "$sha" "$suite")
   job=${reply%%;*}
   [[ $job =~ ^[0-9]+$ ]] || { echo "Invalid sbatch reply $reply" >&2; exit 1; }
   printf '%s %s\n' "$stage" "$job" | tee -a "$record"

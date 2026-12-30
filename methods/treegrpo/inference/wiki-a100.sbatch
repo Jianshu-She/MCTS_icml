@@ -14,6 +14,8 @@ umask 077
 cd "${SLURM_SUBMIT_DIR:?}"
 stage=${1:?}
 export RUN_COMMIT=${2:?}
+suite=${3:-pilot}
+[[ $suite == pilot || $suite == comparison ]]
 [[ $stage == smoke || $stage == full ]]
 [[ $(git rev-parse HEAD) == "$RUN_COMMIT" ]]
 git diff --exit-code HEAD -- methods common scripts
@@ -33,7 +35,7 @@ export VLLM_USE_V1=0 VLLM_NO_USAGE_STATS=1 WANDB_MODE=online WANDB_DISABLE_CODE=
 export TRITON_CACHE_DIR="${TMPDIR:-/tmp}/treegrpo-$SLURM_JOB_ID/triton"
 export HF_HOME="$base/inputs/hf" HF_HUB_DISABLE_XET=1 HF_HUB_DOWNLOAD_TIMEOUT=180 HF_HUB_ETAG_TIMEOUT=30
 export HF_HUB_OFFLINE=0 HF_DATASETS_OFFLINE=1
-if [[ $stage == full ]]; then
+if [[ $stage == full || $suite == comparison ]]; then
   export HF_HUB_OFFLINE=1
 fi
 nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv
@@ -49,7 +51,7 @@ grep -Fx 'faiss-gpu-cu12==1.14.1.post1' "$out/packages.txt"
 "$py" -B -c 'import torch, faiss, vllm; assert torch.cuda.device_count() == faiss.get_num_gpus() == 2 and vllm.__version__ == "0.8.5"'
 cp "$scripts/inputs.json" "$out/"
 # The full stage reuses this checkout, environment and pinned local data.
-flock -n "$base/inputs/prepare.lock" "$py" -Bu "$scripts/paired.py" "$stage" "$base/inputs" "$out"
+flock -n "$base/inputs/prepare.lock" "$py" -Bu "$scripts/paired.py" "$stage" "$base/inputs" "$out" --suite "$suite"
 test -s "$out/summary.json"
 test -s "$out/config.json"
 test -s "$out/pairs.jsonl"
