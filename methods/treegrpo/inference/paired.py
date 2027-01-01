@@ -15,7 +15,7 @@ from dataclasses import asdict
 from pathlib import Path
 from statistics import mean, median, quantiles
 
-from agent_tree import IID6, IID30, TREE6, TREE30, TURNS, decode
+from agent_tree import IID6, IID30, ONLINE, TREE6, TREE30, TURNS, decode, online_slots
 from backends import AgentEngine, Wikipedia
 from wiki_inputs import INPUTS, REVISION, prepare
 
@@ -27,7 +27,13 @@ COMPARISON = {
     "batch30": ("batch", TREE30),
     "stream30": ("stream", TREE30),
 }
-SUITES = {"pilot": PILOT, "comparison": COMPARISON}
+ONLINE_SUITE = {
+    "iid6": ("stream", IID6),
+    "iid30": ("stream", IID30),
+    "stream30": ("stream", TREE30),
+    "online": ("online", ONLINE),
+}
+SUITES = {"pilot": PILOT, "comparison": COMPARISON, "online": ONLINE_SUITE}
 # Base question template from AMAP-ML/Tree-GRPO (19bf3fa0), Apache 2.0.
 TEMPLATE = (
     "Answer the given question. You must conduct reasoning inside <think> and </think> first every time you get new information. "
@@ -88,6 +94,8 @@ def measure(engine, submit, sync, row, mode, suite=PILOT):
     winner = vote(result["answers"], row["id"])
     sync()
     elapsed = time.perf_counter() - start
+    if suite is ONLINE_SUITE:
+        result.update(engine.diagnostics())
     gold = normalize(row["answer"])
     hits = [bool(a) and normalize(a) == gold for a in result["answers"]]
     return dict(
@@ -102,6 +110,43 @@ def measure(engine, submit, sync, row, mode, suite=PILOT):
     )
 
 
+def check_path_accounting(r, layout):
+    depths = r["fork_depths"]
+    roots = r["fork_roots"]
+    if len(r["answers"]) != layout.roots + len(depths) or len(roots) != len(depths):
+        raise ValueError("Answer and fork counts disagree")
+    if layout.probability is None:
+        if (
+            roots != [i for i in range(layout.roots) for _ in range(layout.children)]
+            or any(not 0 <= d < r["eligible"][i] for i, d in zip(roots, depths, strict=True))
+            or any(d != depths[j - j % layout.siblings] for j, d in enumerate(depths))
+        ):
+            raise ValueError("Bad fixed-width forks")
+    else:
+        # Independently replay all per-state draws from the recorded root lengths.
+        selected = [
+            (i, d)
+            for i, k in enumerate(r["eligible"])
+            for d in range(k)
+            for _ in online_slots(f"{SEED}/{r['id']}", layout, i, d)
+        ]
+        if list(zip(roots, depths, strict=True)) != selected or r["early_forks"] != len(selected):
+            raise ValueError("Missing or late online fork")
+
+
+def check_native(r, layout):
+    # Each search or invalid action consumes one extra turn request.
+    expected = len(r["answers"]) + r["searches"] + r["invalid_actions"]
+    if (
+        r["requests"] != expected
+        or r["prefills"] + r["shared_forks"] != expected
+        or r["shared_forks"] < layout.roots - 1 + r["early_forks"]
+        or r["prefills"] < 1
+        or r["engine_steps"] < 1
+    ):
+        raise ValueError(f"Bad shared prefill accounting for {r['mode']} on {r['id']}")
+
+
 def summarize(pairs, expected, suite=PILOT):
     if not expected or len(pairs) != len(expected) or any(p.keys() != suite.keys() for p in pairs):
         raise ValueError("Incomplete question set")
@@ -109,16 +154,11 @@ def summarize(pairs, expected, suite=PILOT):
     for mode, (_, layout) in suite.items():
         rows = [p[mode] for p in pairs]
         for r, uid in zip(rows, expected, strict=True):
-            depths = r["fork_depths"]
             if (
                 r["id"] != uid
                 or r["mode"] != mode
-                or len(r["answers"]) != layout.width
                 or len(r["eligible"]) != layout.roots
                 or any(not 1 <= n <= TURNS + 1 for n in r["eligible"])
-                or len(depths) != layout.roots * layout.children
-                or any(not 0 <= d < r["eligible"][i // layout.children] for i, d in enumerate(depths))
-                or any(d != depths[i - i % layout.siblings] for i, d in enumerate(depths))
                 or r["vote"] != vote(r["answers"], uid)
                 or not 0 <= r["maj"] <= r["passed"] == int(r["mean_em"] > 0)
                 or not math.isfinite(r["latency_s"])
@@ -126,11 +166,25 @@ def summarize(pairs, expected, suite=PILOT):
                 or r["generated_tokens"] <= 0
             ):
                 raise ValueError(f"Bad {mode} record {uid}")
+            check_path_accounting(r, layout)
+            if suite is ONLINE_SUITE:
+                check_native(r, layout)
         if not any(r["searches"] for r in rows) or not any(any(r["answers"]) for r in rows):
             raise RuntimeError(f"No searches or no parsed answers for {mode}")
         metrics[f"hotpotqa/{mode}_mean_em"] = mean(r["mean_em"] for r in rows)
-        metrics[f"hotpotqa/{mode}_maj@{layout.width}"] = mean(r["maj"] for r in rows)
-        metrics[f"hotpotqa/{mode}_pass@{layout.width}"] = mean(r["passed"] for r in rows)
+        if layout.probability is None:
+            metrics[f"hotpotqa/{mode}_maj@{layout.width}"] = mean(r["maj"] for r in rows)
+            metrics[f"hotpotqa/{mode}_pass@{layout.width}"] = mean(r["passed"] for r in rows)
+        else:
+            metrics[f"hotpotqa/{mode}_vote_em"] = mean(r["maj"] for r in rows)
+            metrics[f"hotpotqa/{mode}_any_em"] = mean(r["passed"] for r in rows)
+        if suite is ONLINE_SUITE:
+            widths = [len(r["answers"]) for r in rows]
+            for name, reduce in (("min", min), ("mean", mean), ("max", max)):
+                metrics[f"diagnostics/{mode}_width_{name}"] = reduce(widths)
+            for field in ("prefills", "shared_forks", "requests", "engine_steps", "invalid_actions"):
+                metrics[f"diagnostics/{mode}_{field}"] = mean(r[field] for r in rows)
+            metrics[f"diagnostics/{mode}_late_forks"] = sum(len(r["fork_depths"]) - r["early_forks"] for r in rows)
         times = [r["latency_s"] for r in rows]
         metrics[f"latency/{mode}_median_s"] = median(times)
         metrics[f"latency/{mode}_mean_s"] = mean(times)
@@ -139,6 +193,8 @@ def summarize(pairs, expected, suite=PILOT):
         )
         metrics[f"tokens/{mode}_mean_generated"] = mean(r["generated_tokens"] for r in rows)
         metrics[f"searches/{mode}_mean"] = mean(r["searches"] for r in rows)
+    if suite is ONLINE_SUITE:
+        return metrics
     batch, stream = [name for name, (_, layout) in suite.items() if layout.sites]
     tree = suite[batch][1]
     for p in pairs:
@@ -156,7 +212,9 @@ def bench(root, out, limit, run, suite, max_num_seqs):
     import torch
 
     rows = questions(root)
-    engine = AgentEngine(root / "agent", SEED, max_num_seqs)
+    if max_num_seqs < max(layout.width for _, layout in suite.values()):
+        raise ValueError("Decoder must fit the largest possible tree")
+    engine = AgentEngine(root / "agent", SEED, max_num_seqs, share=suite is ONLINE_SUITE)
     modes = tuple(suite)
     with ThreadPoolExecutor(max_workers=1) as pool:
         wiki = pool.submit(Wikipedia, root).result()
@@ -172,7 +230,9 @@ def bench(root, out, limit, run, suite, max_num_seqs):
         if not submit([rows[-1]["question"]]).result()[0]:
             raise RuntimeError("No passages from Wikipedia")
         for mode in modes:
-            measure(engine, submit, sync, rows[-1], mode, suite)
+            warm = measure(engine, submit, sync, rows[-1], mode, suite)
+            if suite is ONLINE_SUITE:
+                check_native(warm, suite[mode][1])
         with (out / "pairs.jsonl").open("x") as f:
             for i, row in enumerate(rows[:limit]):
                 offset = i % len(modes)
@@ -190,12 +250,14 @@ def main():
     import wandb
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("stage", choices=("smoke", "full"))
+    parser.add_argument("stage", choices=("smoke", "subset", "full"))
     parser.add_argument("base", type=Path)
     parser.add_argument("out", type=Path)
     parser.add_argument("--suite", choices=SUITES, default="pilot")
     args = parser.parse_args()
     suite = SUITES[args.suite]
+    if args.stage != "smoke" and (args.stage == "subset") != (suite is ONLINE_SUITE):
+        parser.error("The online comparison is limited to the subset stage after smoke")
     smoke = args.stage == "smoke"
     job = os.environ["SLURM_JOB_ID"]
     gpus = [torch.cuda.get_device_name(i) for i in range(torch.cuda.device_count())]
@@ -209,9 +271,10 @@ def main():
         "gpus": gpus,
         "inputs": REVISION,
         "revisions": {k: v["revision"] for k, v in INPUTS.items()},
-        "questions": 2 if smoke else 100,
+        "questions": {"smoke": 2, "subset": 32, "full": 100}[args.stage],
         "suite": args.suite,
-        "max_num_seqs": 32 if args.suite == "comparison" else 8,
+        "max_num_seqs": {"pilot": 8, "comparison": 32, "online": 64}[args.suite],
+        "shared_prefill": suite is ONLINE_SUITE,
         "vote": "normalized plurality, skip missing, seeded tie break by question",
         "max_turns": TURNS,
         "max_tokens": 500,

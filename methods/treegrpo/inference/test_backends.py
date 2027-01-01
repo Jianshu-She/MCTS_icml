@@ -6,6 +6,15 @@ from backends import AgentEngine, top_three
 
 
 class BackendTest(unittest.TestCase):
+    def test_missing_native_callback_does_not_spin(self):
+        engine = AgentEngine.__new__(AgentEngine)
+        engine.live = {"0": (1, 0)}
+        engine.steps = 0
+        engine.shared = SimpleNamespace(pending=[])
+        engine.engine = SimpleNamespace(step=list, has_unfinished_requests=lambda: False)
+        with self.assertRaisesRegex(RuntimeError, "queue drained"):
+            list(engine.step())
+
     def test_global_passages(self):
         class Index:
             def __init__(self, scores):

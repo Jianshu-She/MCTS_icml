@@ -72,6 +72,8 @@ class SharedPrefill:
             if not item.is_prompt:
                 continue
             (seq_id,) = item.seq_ids
+            if seq_id not in self.waiting:
+                raise RuntimeError("Unexpected prefill or preemption in shared decoding")
             group, ids = self.waiting.pop(seq_id)
             self.prefills += 1
             for request, seed in self.prompts.pop(ids):

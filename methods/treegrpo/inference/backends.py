@@ -84,6 +84,8 @@ class AgentEngine:
                 if sample.finish_reason not in ("stop", "length") or not sample.token_ids:
                     raise RuntimeError(f"Unusable vLLM response: {sample.finish_reason}")
                 yield self.live.pop(result.request_id), sample.text, sample.token_ids
+        if self.shared and self.live and not self.engine.has_unfinished_requests():
+            raise RuntimeError("Shared requests remain after the vLLM queue drained")
 
 
 def top_three(shards, embeddings):

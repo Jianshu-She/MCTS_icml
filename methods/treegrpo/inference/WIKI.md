@@ -63,7 +63,49 @@ Pass@k records whether any of the k answers matches. A tree's answers share hist
 observed coverage of that tree. Report both scores averaged over questions along with per-answer
 exact match, mean generated tokens, mean search count and mean, median and p95 seconds per question.
 
+## Fully online subset
+
+The `online` suite tests IID6, IID30, the previous fixed-width streaming Tree30
+and fully online branching on the first 32 questions. It uses row 101 for warmup.
+The prior streaming control keeps its late fallback. The online arm starts six
+roots. On the initial prompt and after each search result or invalid-action
+feedback, each root independently starts two children with probability 5/6.
+The decision is seeded by question, root and depth. Children use independent
+sampling seeds and inherit the remaining turn budget. They never fork. A root
+answer ends its branch decisions immediately, with no backfill or cancellation.
+
+The probability targets two draws per root at approximately 2.4 eligible states
+per root, estimated from the previous comparison. The actual width varies from
+6 to 54. Record min, mean and max width. Vote EM and any-answer EM use the
+realized width for each question. They must not be interpreted as fixed maj@30
+or pass@30. This subset overlaps the calibration questions.
+
+All four methods have 64 sequence slots and the same vLLM 0.8.5 V0 optimization.
+At each ReAct turn, identical prompts waiting together share one prefill.
+The sampler forks KV blocks before the leader's first token and samples each
+additional first token from the same logits with its own persistent generator.
+Subsequent tokens use the normal decode queue. A batched mask excludes the
+same out-of-vocabulary IDs as the earlier per-request filter. Different
+observation prompts still need separate prefills. Compare times within this
+suite because the earlier runs used a different backend.
+
+Rows retain the parent index and depth of every fork. The evaluator replays
+the online draws, verifies that no branch was deferred, checks first-token
+sharing and accounts for every request as a prefill or a shared KV fork.
+Engine steps, invalid actions and shared fork counts are logged separately.
+
 ## CIAI handoff
+
+For the online subset, the two commands below check the staged inputs and
+submit only a two-question smoke job (one hour) and its dependent 32-question
+job (two hours). The receipt is `online-<commit-prefix>.jobs`.
+
+```bash
+bash methods/treegrpo/inference/launch-wiki.sh --check online
+bash methods/treegrpo/inference/launch-wiki.sh --submit online
+```
+
+### Earlier pilot and comparison
 
 The orchestrator uses a clean detached checkout containing a mode-600 copy of
 the cluster clone's `.env`. Run from its root. The first command checks the

@@ -5,7 +5,7 @@ umask 077
 mode=${1:---check}
 suite=${2:-pilot}
 [[ $# -le 2 && ($mode == --check || $mode == --submit) ]] || exit 2
-[[ $suite == pilot || $suite == comparison ]] || exit 2
+[[ $suite == pilot || $suite == comparison || $suite == online ]] || exit 2
 if git symbolic-ref -q HEAD >/dev/null; then
   echo 'A frozen detached checkout is required' >&2
   exit 1
@@ -24,24 +24,33 @@ script=methods/treegrpo/inference/wiki-a100.sbatch
 test -r "$script"
 bash -n "$script"
 name=treegrpo-${sha:0:10}
-if [[ $suite == comparison ]]; then
+next=full
+smoke_hours=03
+next_hours=06
+if [[ $suite != pilot ]]; then
   name=tree30-${sha:0:10}
+  if [[ $suite == online ]]; then
+    name=online-${sha:0:10}
+    next=subset
+    smoke_hours=01
+    next_hours=02
+  fi
   manifest=methods/treegrpo/inference/inputs.json
   revision=$(sha256sum "$manifest")
   inputs=$base/inputs/${revision:0:16}
   for file in index/part_aa index/part_ab corpus/passages.jsonl corpus/offsets.u64 agent/config.json encoder/config.json; do
     test -s "$inputs/$file" || { echo "Missing comparison input $inputs/$file" >&2; exit 1; }
   done
-  echo "Reuse $inputs for IID6, IID30, batch Tree30 and streaming Tree30"
+  echo "Reuse $inputs for $suite"
 fi
 printf 'Snapshot %s\nLog folder %s\n' "$sha" "$base"
 df -h "$OUTPUT_ROOT"
 if [[ $mode == --check ]]; then
-  echo "No submission. Planned $name-smoke (3h) and $name-full (6h), two GPUs each."
+  echo "No submission. Planned $name-smoke (${smoke_hours}h) and $name-$next (${next_hours}h), two GPUs each."
   exit 0
 fi
 mkdir -p "$base"
-queued=$(squeue --noheader --name="$name-smoke,$name-full" --format=%i)
+queued=$(squeue --noheader --name="$name-smoke,$name-$next" --format=%i)
 if [[ -n $queued ]]; then
   echo "Run already queued: $queued" >&2
   exit 1
@@ -58,5 +67,5 @@ submit_stage() {
   [[ $job =~ ^[0-9]+$ ]] || { echo "Invalid sbatch reply $reply" >&2; exit 1; }
   printf '%s %s\n' "$stage" "$job" | tee -a "$record"
 }
-submit_stage smoke 03
-submit_stage full 06 --dependency="afterok:$job" --kill-on-invalid-dep=yes
+submit_stage smoke "$smoke_hours"
+submit_stage "$next" "$next_hours" --dependency="afterok:$job" --kill-on-invalid-dep=yes

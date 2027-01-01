@@ -2,11 +2,44 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from paired import COMPARISON, measure, normalize, summarize, vote
+from paired import COMPARISON, ONLINE_SUITE, measure, normalize, summarize, vote
 from test_agent_tree import Engine, lookup
 
 
 class TestPair(unittest.TestCase):
+    def test_online_suite(self):
+        tok = SimpleNamespace(encode=lambda text, **kw: text.encode(), apply_chat_template=lambda messages, **kw: [65])
+        pairs = []
+        for uid, turns in [("a", 1), ("b", 3)]:
+            row = {"question": "Example", "answer": "(0, 0)", "id": uid}
+            pair = {}
+            for mode in ONLINE_SUITE:
+                engine = Engine([turns] * 30)
+                engine.tok = tok
+                engine.reset = lambda: None
+
+                def diagnostics(engine=engine, turns=turns):
+                    count = len(engine.starts)
+                    return {
+                        "requests": count,
+                        "prefills": 1 + turns,
+                        "shared_forks": count - 1 - turns,
+                        "engine_steps": count,
+                    }
+
+                engine.diagnostics = diagnostics
+                pair[mode] = measure(engine, lookup, lambda: None, row, mode, ONLINE_SUITE)
+            pairs.append(pair)
+        metrics = summarize(pairs, ["a", "b"], ONLINE_SUITE)
+        self.assertIn("hotpotqa/online_vote_em", metrics)
+        self.assertEqual(metrics["hotpotqa/online_any_em"], 1)
+        self.assertNotIn("hotpotqa/online_maj@30", metrics)
+        self.assertEqual(metrics["diagnostics/online_late_forks"], 0)
+        self.assertLess(metrics["diagnostics/online_width_min"], metrics["diagnostics/online_width_max"])
+        for bad in [{"early_forks": -1}, {"shared_forks": 0}, {"requests": 1}, {"fork_roots": []}, {"fork_depths": []}]:
+            with self.assertRaises(ValueError):
+                summarize([dict(pair, online=pair["online"] | bad)], ["b"], ONLINE_SUITE)
+
     def test_vote(self):
         self.assertIsNone(vote(["", None], "a"))
         self.assertEqual(vote(["A mouse", "Mouse!", "Paris", None, None, None], "a"), "mouse")
