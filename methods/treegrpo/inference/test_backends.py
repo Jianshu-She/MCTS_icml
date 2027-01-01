@@ -21,6 +21,7 @@ class BackendTest(unittest.TestCase):
 
     def test_completions_keep_ids(self):
         engine = AgentEngine.__new__(AgentEngine)
+        engine.steps, engine.shared = 0, None
         engine.live = {"0": (1, 2)}
         sample = SimpleNamespace(text="<answer>Paris</answer>", token_ids=[2, 4], finish_reason="stop")
         result = SimpleNamespace(request_id="0", finished=True, outputs=[sample])

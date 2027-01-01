@@ -4,11 +4,12 @@ import json
 from itertools import count
 
 import numpy as np
+from shared_prefill import SharedPrefill
 from wiki_inputs import PASSAGES, vector_blocks
 
 
 class AgentEngine:
-    def __init__(self, path, seed, max_num_seqs=8):
+    def __init__(self, path, seed, max_num_seqs=8, *, share=False):
         from vllm import LLM
 
         self.llm = LLM(
@@ -29,16 +30,33 @@ class AgentEngine:
         self.allowed = sorted(set(self.tok.get_vocab().values()))
         self.serial = count()
         self.live = {}
+        self.shared = SharedPrefill(self.engine, self.allowed) if share else None
+        self.steps = self.requests = 0
 
     def reset(self):
         if self.live or self.engine.has_unfinished_requests() or not self.engine.reset_prefix_cache():
             raise RuntimeError("Engine has pending paths or failed to clear the prefix cache")
+        if self.shared:
+            self.shared.reset()
+        self.steps = self.requests = 0
+
+    def diagnostics(self):
+        stats = {"engine_steps": self.steps, "requests": self.requests}
+        if self.shared:
+            if self.shared.prefills + self.shared.forks != self.requests or self.live:
+                raise RuntimeError("Incomplete native request accounting")
+            stats.update(prefills=self.shared.prefills, shared_forks=self.shared.forks)
+        return stats
 
     def start(self, path, seed):
         from vllm import SamplingParams
         from vllm.sampling_params import RequestOutputKind
 
         request = str(next(self.serial))
+        self.requests += 1
+        self.live[request] = path.key
+        if self.shared and self.shared.attach(path.ids, request, seed):
+            return
         params = SamplingParams(
             n=1,
             temperature=1.0,
@@ -47,14 +65,20 @@ class AgentEngine:
             seed=seed,
             stop=["</search>", "</answer>"],
             include_stop_str_in_output=True,
-            allowed_token_ids=self.allowed,
+            allowed_token_ids=None if self.shared else self.allowed,
             output_kind=RequestOutputKind.FINAL_ONLY,
         )
         self.engine.add_request(request, {"prompt_token_ids": list(path.ids)}, params)
-        self.live[request] = path.key
+        if self.shared:
+            self.shared.track(path.ids, request)
 
     def step(self):
-        for result in self.engine.step():
+        self.steps += 1
+        results = self.engine.step()
+        if self.shared and self.shared.pending:
+            for request, text, ids in self.shared.sample():
+                yield self.live.pop(request), text, ids
+        for result in results:
             if result.finished:
                 (sample,) = result.outputs
                 if sample.finish_reason not in ("stop", "length") or not sample.token_ids:
