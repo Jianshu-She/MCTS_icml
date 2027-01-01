@@ -19,6 +19,11 @@ class Layout:
     roots: int
     sites: int
     siblings: int
+    probability: float | None = None
+
+    def __post_init__(self):
+        if self.probability is not None and (not 0 <= self.probability <= 1 or self.sites != TURNS + 1):
+            raise ValueError("Online branching requires a probability in [0,1] and one trial per eligible depth")
 
     @property
     def children(self):
@@ -26,11 +31,13 @@ class Layout:
 
     @property
     def width(self):
+        """Maximum answers, including the roots. Online draws can return fewer."""
         return self.roots * (1 + self.children)
 
 
 TREE6 = Layout(2, 2, 1)
 TREE30 = Layout(6, 2, 2)
+ONLINE = Layout(6, TURNS + 1, 2, probability=5 / 6)
 IID6 = Layout(6, 0, 0)
 IID30 = Layout(30, 0, 0)
 
@@ -58,22 +65,33 @@ def fork_order(seed, tree, slot):
     return depths
 
 
+def online_slots(seed, layout, tree, depth):
+    """Use a separate random stream per decision, independent of engine completion order."""
+    if random.Random(f"online/{seed}/{tree}/{depth}").random() < layout.probability:
+        start = 1 + depth * layout.siblings
+        return range(start, start + layout.siblings)
+    return range(0)
+
+
 def decode(mode, seed, prompt, engine, encode, submit_search, *, layout=TREE6, order=fork_order):
     """Submit (path, seed) to engine. step() returns finished (key, text, token IDs) triples.
 
     submit_search takes a list of queries and returns a Future of passage strings. Only the original
     trajectories are eligible fork sites, even when children finish first.
     """
-    if mode not in ("batch", "stream"):
+    online = layout.probability is not None
+    if mode not in ("batch", "stream", "online") or (mode == "online") != online:
         raise ValueError(mode)
     # Draw once per site. Siblings inherit the same prefix but get distinct sampling seeds.
     choices = {}
     for tree in range(layout.roots):
-        for site in range(layout.sites):
+        for site in range(0 if online else layout.sites):
             depths = order(seed, tree, site + 1)
             for sibling in range(layout.siblings):
                 choices[tree, site * layout.siblings + sibling + 1] = depths
-    states = [[] for _ in range(layout.roots)]
+    # Only the historical fixed-width trees need old states for retrospective forks.
+    states = [[] for _ in range(layout.roots)] if choices else None
+    eligible = [0] * layout.roots
     ready, active, finished, waiting = [], {}, [], {}
     answers, splits = {}, {}
     expanded = False
@@ -87,6 +105,17 @@ def decode(mode, seed, prompt, engine, encode, submit_search, *, layout=TREE6, o
         nonlocal early
         ready.append(path)
         if path.slot == 0:
+            eligible[path.tree] += 1
+            if online:
+                # Admit the root continuation and every selected sibling together.
+                for slot in online_slots(seed, layout, path.tree, path.depth):
+                    child = replace(path, slot=slot)
+                    splits[child.key] = path.depth
+                    ready.append(child)
+                    early += 1
+                return
+            if states is None:
+                return
             states[path.tree].append(path)
             if mode == "stream":
                 for key, depths in choices.items():
@@ -108,7 +137,7 @@ def decode(mode, seed, prompt, engine, encode, submit_search, *, layout=TREE6, o
 
     while ready or active or waiting or finished:
         # Batch mode waits for every generation and retrieval in a turn.
-        if mode == "stream" or not (active or waiting):
+        if mode != "batch" or not (active or waiting):
             for path in ready:
                 draw = random.Random(f"sample/{seed}/{path.tree}/{path.slot}/{path.depth}")
                 engine.start(path, draw.randrange(2**31))
@@ -122,14 +151,14 @@ def decode(mode, seed, prompt, engine, encode, submit_search, *, layout=TREE6, o
         elif waiting:
             wait(waiting, return_when=FIRST_COMPLETED)
 
-        if mode == "stream" or not active:
+        if mode != "batch" or not active:
             requests = []
             for path, text, ids in finished:
                 match = ACTION.search(text)
                 action, content = (match[1], match[2].strip()) if match else (None, "")
                 if action == "answer" or path.depth == TURNS:
                     answers[path.key] = content if action == "answer" else None
-                    if mode == "stream" and path.slot == 0:
+                    if mode == "stream" and choices and path.slot == 0:
                         close_tree(path.tree)
                     continue
                 path = replace(path, ids=path.ids + tuple(ids))
@@ -155,12 +184,15 @@ def decode(mode, seed, prompt, engine, encode, submit_search, *, layout=TREE6, o
                 close_tree(tree)
             expanded = True
 
-    if len(answers) != layout.width or splits.keys() != choices.keys():
+    if not online and splits.keys() != choices.keys():
         raise RuntimeError("Incomplete tree")
+    if answers.keys() != {(i, 0) for i in range(layout.roots)} | splits.keys():
+        raise RuntimeError("Missing or unexpected path")
     return {
         "answers": [answers[k] for k in sorted(answers)],
         "fork_depths": [splits[k] for k in sorted(splits)],
-        "eligible": [len(s) for s in states],
+        "fork_roots": [k[0] for k in sorted(splits)],
+        "eligible": eligible,
         "early_forks": early,
         "generated_tokens": tokens,
         "searches": searches,
