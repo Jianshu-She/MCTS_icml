@@ -4,8 +4,9 @@ set -euo pipefail
 umask 077
 mode=${1:---check}
 suite=${2:-pilot}
-[[ $# -le 2 && ($mode == --check || $mode == --submit) ]] || exit 2
+[[ $# -le 3 && ($mode == --check || $mode == --submit) ]] || exit 2
 [[ $suite == pilot || $suite == comparison || $suite == online ]] || exit 2
+[[ $# -lt 3 || ($suite == online && ($3 == subset || $3 == full)) ]] || exit 2
 if git symbolic-ref -q HEAD >/dev/null; then
   echo 'A frozen detached checkout is required' >&2
   exit 1
@@ -30,10 +31,14 @@ next_hours=06
 if [[ $suite != pilot ]]; then
   name=tree30-${sha:0:10}
   if [[ $suite == online ]]; then
-    name=online-${sha:0:10}
-    next=subset
+    next=${3:-subset}
     smoke_hours=01
-    next_hours=02
+    if [[ $next == full ]]; then
+      name=online100-${sha:0:10}
+    else
+      name=online-${sha:0:10}
+      next_hours=02
+    fi
   fi
   manifest=methods/treegrpo/inference/inputs.json
   revision=$(sha256sum "$manifest")

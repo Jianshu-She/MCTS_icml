@@ -16,7 +16,7 @@ stage=${1:?}
 export RUN_COMMIT=${2:?}
 suite=${3:-pilot}
 case "$suite:$stage" in
-  pilot:smoke|pilot:full|comparison:smoke|comparison:full|online:smoke|online:subset) ;;
+  pilot:smoke|pilot:full|comparison:smoke|comparison:full|online:smoke|online:subset|online:full) ;;
   *) exit 2 ;;
 esac
 [[ $(git rev-parse HEAD) == "$RUN_COMMIT" ]]

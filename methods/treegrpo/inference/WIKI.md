@@ -63,10 +63,12 @@ Pass@k records whether any of the k answers matches. A tree's answers share hist
 observed coverage of that tree. Report both scores averaged over questions along with per-answer
 exact match, mean generated tokens, mean search count and mean, median and p95 seconds per question.
 
-## Fully online subset
+## Fully online comparison
 
 The `online` suite tests IID6, IID30, the previous fixed-width streaming Tree30
-and fully online branching on the first 32 questions. It uses row 101 for warmup.
+and fully online branching on the first 32 questions (subset) or 100 questions
+(full). Both stages use row 101 for warmup. The full run includes the subset
+questions again and measures all four methods using the same backend.
 The prior streaming control keeps its late fallback. The online arm starts six
 roots. On the initial prompt and after each search result or invalid-action
 feedback, each root independently starts two children with probability 5/6.
@@ -78,7 +80,7 @@ The probability targets two draws per root at approximately 2.4 eligible states
 per root, estimated from the previous comparison. The actual width varies from
 6 to 54. Record min, mean and max width. Vote EM and any-answer EM use the
 realized width for each question. They must not be interpreted as fixed maj@30
-or pass@30. This subset overlaps the calibration questions.
+or pass@30. Both evaluations overlap the calibration questions.
 
 All four methods have 64 sequence slots and the same vLLM 0.8.5 V0 optimization.
 At each ReAct turn, identical prompts waiting together share one prefill.
@@ -103,6 +105,16 @@ job (two hours). The receipt is `online-<commit-prefix>.jobs`.
 ```bash
 bash methods/treegrpo/inference/launch-wiki.sh --check online
 bash methods/treegrpo/inference/launch-wiki.sh --submit online
+```
+
+For the 100-question comparison, select `full` explicitly. This launches a
+two-question smoke (one hour) and its dependent full run (six hours).
+The receipt is `online100-<commit-prefix>.jobs`. The online suite defaults
+to the subset when the third argument is omitted.
+
+```bash
+bash methods/treegrpo/inference/launch-wiki.sh --check online full
+bash methods/treegrpo/inference/launch-wiki.sh --submit online full
 ```
 
 ### Earlier pilot and comparison

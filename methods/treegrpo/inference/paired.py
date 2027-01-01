@@ -256,8 +256,8 @@ def main():
     parser.add_argument("--suite", choices=SUITES, default="pilot")
     args = parser.parse_args()
     suite = SUITES[args.suite]
-    if args.stage != "smoke" and (args.stage == "subset") != (suite is ONLINE_SUITE):
-        parser.error("The online comparison is limited to the subset stage after smoke")
+    if args.stage == "subset" and suite is not ONLINE_SUITE:
+        parser.error("Only the online suite supports the subset stage")
     smoke = args.stage == "smoke"
     job = os.environ["SLURM_JOB_ID"]
     gpus = [torch.cuda.get_device_name(i) for i in range(torch.cuda.device_count())]
